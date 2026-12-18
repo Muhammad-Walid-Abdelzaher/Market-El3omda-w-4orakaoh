@@ -191,7 +191,7 @@
                 <span class="user-name">@userName</span>
                 <form asp-controller="Account" asp-action="Logout" method="post">
                     @Html.AntiForgeryToken()
-                    <button class="btn small" type="submit"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-logout" /></svg>Sign out</button>
+                    <button class="btn small signout-btn" type="submit" aria-label="Sign out" title="Sign out"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-logout" /></svg><span class="btn-label">Sign out</span></button>
                 </form>
             }
             else

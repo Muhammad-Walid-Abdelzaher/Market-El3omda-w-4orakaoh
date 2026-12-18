@@ -14,6 +14,9 @@ appsettings.Development.json
 appsettings.Production.json
 Properties/PublishProfiles/
 
+# Sign-in encryption keys written by the app at runtime
+App_Data/
+
 # Deployment by-products (database backups contain user data)
 deploy/out/
 *.bak

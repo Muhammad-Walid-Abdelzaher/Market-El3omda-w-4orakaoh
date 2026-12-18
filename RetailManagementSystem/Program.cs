@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using RetailManagementSystem.Data;
@@ -11,6 +12,14 @@ builder.Services.AddControllersWithViews(options =>
     options.Filters.Add(new Microsoft.AspNetCore.Mvc.AutoValidateAntiforgeryTokenAttribute());
 });
 builder.Services.AddHttpContextAccessor();
+if (!builder.Environment.IsDevelopment())
+{
+    // The host recycles the app often; without saved keys every restart invalidates all sign-in cookies
+    // and forms (users get signed out). Keys live outside wwwroot, so they are never served.
+    builder.Services.AddDataProtection()
+        .SetApplicationName("El3omdaMarket")
+        .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(builder.Environment.ContentRootPath, "App_Data", "DataProtection-Keys")));
+}
 builder.Services.AddDbContext<RetailDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("RetailDatabase")));
 builder.Services.AddIdentity<ApplicationUser, IdentityRole<int>>(options =>

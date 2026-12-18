@@ -204,10 +204,17 @@
     .main { margin-left: 0; }
     .menu-btn { display: inline-grid; }
     .collapse-btn { display: none; }
-    .topbar { padding: var(--sp-2) var(--sp-4); flex-wrap: wrap; }
+    /* One row: menu, page title, then icon buttons. The branch picker gets its own full-width row. */
+    .topbar { padding: var(--sp-2) var(--sp-3); flex-wrap: wrap; gap: var(--sp-2); }
+    .topbar-title { flex: 1 1 0; }
+    .topbar-title .eyebrow { display: none; }
     .topbar h1 { font-size: var(--fs-md); }
+    .user-area { display: contents; }
     .user-name { display: none; }
-    .scope-form select { min-width: 0; max-width: 46vw; }
+    .signout-btn { width: 36px; height: 36px; padding: 0; justify-content: center; }
+    .signout-btn .btn-label { display: none; }
+    .scope-form { order: 10; flex: 1 0 100%; }
+    .scope-form select { min-width: 0; max-width: none; width: 100%; }
     .content { padding: var(--sp-4); }
     .app-footer { padding: var(--sp-4); }
     input, select, textarea { font-size: 16px; }
