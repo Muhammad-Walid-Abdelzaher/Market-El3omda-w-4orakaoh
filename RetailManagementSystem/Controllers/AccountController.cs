@@ -12,7 +12,21 @@ public class AccountController(UserManager<ApplicationUser> users, SignInManager
     // 6-digit one-time code from Identity's email token provider (time-based, valid for a few minutes).
     private const string OtpPurpose = "EmailOtp";
     private static readonly TimeSpan ResendCooldown = TimeSpan.FromSeconds(60);
-    [AllowAnonymous, HttpGet] public async Task<IActionResult> Login(string? returnUrl = null) { ViewBag.ReturnUrl = returnUrl; ViewBag.HasUsers = await users.Users.AnyAsync(); return View(new LoginVm()); }
+    [AllowAnonymous, HttpGet] public async Task<IActionResult> Login(string? returnUrl = null)
+    {
+        // Already signed in (e.g. Chrome's "Desktop site" reloads the visit's first address, the sign-in page):
+        // send the user on instead of showing the sign-in form again.
+        if (SignedInRedirect(returnUrl) is { } go) return go;
+        ViewBag.ReturnUrl = returnUrl; ViewBag.HasUsers = await users.Users.AnyAsync(); return View(new LoginVm());
+    }
+
+    private IActionResult? SignedInRedirect(string? returnUrl = null)
+    {
+        if (User.Identity?.IsAuthenticated != true) return null;
+        if (Url.IsLocalUrl(returnUrl)) return LocalRedirect(returnUrl!);
+        var (c, a) = Landing.For(User);
+        return c == "Account" ? null : RedirectToAction(a, c);
+    }
     [AllowAnonymous, HttpPost, ValidateAntiForgeryToken] public async Task<IActionResult> Login(LoginVm vm, string? returnUrl = null)
     {
         if (!ModelState.IsValid) { ViewBag.HasUsers = await users.Users.AnyAsync(); return View(vm); }
@@ -74,7 +88,7 @@ public class AccountController(UserManager<ApplicationUser> users, SignInManager
     }
 
     // Public self-registration: ALWAYS creates a Client, never anything else.
-    [AllowAnonymous, HttpGet] public IActionResult RegisterClient() => View(new RegisterClientVm());
+    [AllowAnonymous, HttpGet] public IActionResult RegisterClient() => SignedInRedirect() ?? View(new RegisterClientVm());
     [AllowAnonymous, HttpPost, ValidateAntiForgeryToken] public async Task<IActionResult> RegisterClient(RegisterClientVm vm)
     {
         if (!ModelState.IsValid) return View(vm);
@@ -95,6 +109,7 @@ public class AccountController(UserManager<ApplicationUser> users, SignInManager
     [AllowAnonymous, HttpGet]
     public IActionResult VerifyEmail(string? email)
     {
+        if (SignedInRedirect() is { } go) return go;
         ViewBag.Email = email;
         ViewBag.SmtpConfigured = email != null && SmtpConfigured;
         return View();
