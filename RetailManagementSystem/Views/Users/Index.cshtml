@@ -1,0 +1,39 @@
+@model IEnumerable<RetailManagementSystem.ViewModels.UserRowVm>
+@{ViewData["Title"]="Accounts";}
+<div class="toolbar">
+    <a class="btn primary" asp-action="Create">Create account</a>
+</div>
+<div class="panel">
+    <p class="muted">Each account signs in with its username and gets the permissions of its role. Admins create managers; managers create the employees, cashiers and delivery staff of their own branch.</p>
+    <table>
+        <thead><tr><th>Name</th><th>Username</th><th>Email</th><th>Role</th><th>Branch</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var row in Model)
+        {
+            var locked = row.User.LockoutEnd.HasValue && row.User.LockoutEnd.Value > DateTimeOffset.UtcNow;
+            <tr>
+                <td>@row.User.FullName</td>
+                <td>@row.User.UserName</td>
+                <td>@row.User.Email</td>
+                <td>@string.Join(", ", row.Roles)</td>
+                <td>@row.BranchName</td>
+                <td>@(locked ? "Locked" : "Active")</td>
+                <td class="actions">
+                    @if (!row.Roles.Contains("Admin"))
+                    {
+                        <form asp-action="ToggleLock" method="post" style="display:inline">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@row.User.Id" />
+                            <button class="btn small">@(locked ? "Unlock" : "Lock")</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <span class="muted">Admin</span>
+                    }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

@@ -1,0 +1,53 @@
+@model List<RestockingTask>
+@{
+    ViewData["Title"] = "My tasks";
+    var receiving = (List<ReceivingTask>)ViewBag.Receiving;
+    var history = (List<ReceivingTask>)ViewBag.History;
+}
+<section class="panel">
+    <div class="panel-head"><div><span class="eyebrow">GOODS TO RECEIVE</span><h3>Receive stock</h3></div></div>
+    <table>
+        <thead><tr><th>Product</th><th>Quantity</th><th>Batch</th><th>Expires</th><th>Assigned by</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var t in receiving)
+        {
+            <tr>
+                <td><b>@t.Product?.Name</b><small>@t.Product?.Barcode</small></td><td>@t.Quantity</td><td>@t.BatchNumber</td><td>@t.ExpirationDate?.ToString("dd MMM yyyy")</td><td>@t.CreatedBy</td>
+                <td><form asp-action="ConfirmReceive" method="post" onsubmit="return confirm('Confirm that you received @t.Quantity x @t.Product?.Name?');">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@t.Id" /><button class="btn primary small">Confirm received</button></form></td>
+            </tr>
+        }
+        @if (!receiving.Any()) { <tr><td colspan="6" class="empty">Nothing to receive right now.</td></tr> }
+        </tbody>
+    </table>
+</section>
+<section class="panel">
+    <div class="panel-head"><div><span class="eyebrow">SHELVES</span><h3>Restocking tasks</h3></div><a asp-controller="ShelfVision" asp-action="Index">Open Shelf Vision AI</a></div>
+    <table>
+        <thead><tr><th>Product</th><th>Qty needed</th><th>Priority</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var t in Model)
+        {
+            <tr>
+                <td><b>@t.Product?.Name</b></td><td>@t.QuantityNeeded</td><td>@t.Priority</td><td>@t.Status</td>
+                <td class="actions">
+                    @if (t.Status == "PENDING")
+                    {
+                        <form asp-action="RestockStatus" method="post" style="display:inline">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@t.Id" /><input type="hidden" name="status" value="IN_PROGRESS" /><button class="btn small">Start</button></form>
+                    }
+                    <form asp-action="RestockStatus" method="post" style="display:inline">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@t.Id" /><input type="hidden" name="status" value="COMPLETED" /><button class="btn primary small">Mark done</button></form>
+                </td>
+            </tr>
+        }
+        @if (!Model.Any()) { <tr><td colspan="5" class="empty">No restocking tasks assigned to you.</td></tr> }
+        </tbody>
+    </table>
+</section>
+@if (history.Any())
+{
+<section class="panel">
+    <div class="panel-head"><div><span class="eyebrow">RECENT</span><h3>Closed receiving tasks</h3></div></div>
+    <table><thead><tr><th>Product</th><th>Qty</th><th>Status</th><th>When</th></tr></thead><tbody>
+    @foreach (var t in history) { <tr><td>@t.Product?.Name</td><td>@t.Quantity</td><td>@t.Status</td><td>@((t.CompletedAt ?? t.CreatedAt).ToString("dd MMM, HH:mm"))</td></tr> }
+    </tbody></table>
+</section>
+}

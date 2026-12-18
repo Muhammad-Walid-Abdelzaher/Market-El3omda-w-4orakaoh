@@ -1,0 +1,61 @@
+@model IEnumerable<RetailManagementSystem.Models.SalesReturn>
+@{
+    ViewData["Title"] = "Returns & refunds";
+    var recentSales = (IEnumerable<RetailManagementSystem.Models.Sale>)(ViewBag.RecentSales ?? Enumerable.Empty<RetailManagementSystem.Models.Sale>());
+}
+<section class="panel">
+    <h3>Start a return</h3>
+    <p class="muted">Enter the receipt number from the POS receipt, or choose one of the recent completed sales below.</p>
+    <form method="get" asp-action="Create" class="search">
+        <input name="saleId" type="number" min="1" placeholder="Receipt number" required />
+        <button class="btn primary" type="submit">Open receipt</button>
+    </form>
+</section>
+
+<section class="panel">
+    <h3>Recent completed sales</h3>
+    <table>
+        <thead><tr><th>Receipt</th><th>Date</th><th>Items</th><th>Total</th><th>Cashier</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var sale in recentSales)
+        {
+            <tr>
+                <td>#@sale.Id</td>
+                <td>@sale.SaleDate.ToString("g")</td>
+                <td>@sale.Items.Count</td>
+                <td>@sale.TotalAmount.ToString("N2")</td>
+                <td>@(sale.CashierName ?? "-")</td>
+                <td><a asp-action="Create" asp-route-saleId="@sale.Id">Process return</a></td>
+            </tr>
+        }
+        @if (!recentSales.Any())
+        {
+            <tr><td colspan="6" class="empty">No completed sales yet.</td></tr>
+        }
+        </tbody>
+    </table>
+</section>
+
+<section class="panel">
+    <h3>Return history</h3>
+    <table>
+        <thead><tr><th>Return</th><th>Sale</th><th>Date</th><th>Refund</th><th>Method</th><th>Processed by</th></tr></thead>
+        <tbody>
+        @foreach (var x in Model)
+        {
+            <tr>
+                <td>#@x.Id</td>
+                <td>#@x.SaleId</td>
+                <td>@x.ReturnDate.ToString("g")</td>
+                <td>@x.RefundAmount.ToString("N2")</td>
+                <td>@x.RefundMethod</td>
+                <td>@x.ProcessedBy</td>
+            </tr>
+        }
+        @if (!Model.Any())
+        {
+            <tr><td colspan="6" class="empty">No returns recorded yet.</td></tr>
+        }
+        </tbody>
+    </table>
+</section>

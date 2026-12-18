@@ -1,0 +1,150 @@
+@model System.Text.Json.JsonElement?
+@using System.Text.Json
+@functions {
+    static bool Has(JsonElement el, string name) =>
+        el.ValueKind == JsonValueKind.Object && el.TryGetProperty(name, out _);
+
+    static JsonElement Get(JsonElement el, string name) =>
+        el.ValueKind == JsonValueKind.Object && el.TryGetProperty(name, out var v) ? v : default;
+
+    static string Str(JsonElement el, string name)
+    {
+        var v = Get(el, name);
+        return v.ValueKind == JsonValueKind.String ? (v.GetString() ?? "") : "";
+    }
+
+    static int Int(JsonElement el, string name)
+    {
+        var v = Get(el, name);
+        return v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : 0;
+    }
+
+    static double? Num(JsonElement el, string name)
+    {
+        var v = Get(el, name);
+        return v.ValueKind == JsonValueKind.Number ? v.GetDouble() : (double?)null;
+    }
+
+    static bool Flag(JsonElement el, string name)
+    {
+        var v = Get(el, name);
+        return v.ValueKind == JsonValueKind.True;
+    }
+
+    static IEnumerable<JsonElement> Arr(JsonElement el, string name)
+    {
+        var v = Get(el, name);
+        return v.ValueKind == JsonValueKind.Array ? v.EnumerateArray().ToList() : Enumerable.Empty<JsonElement>();
+    }
+
+    static string ItemTitle(JsonElement el)
+    {
+        var label = Str(el, "label");
+        if (!string.IsNullOrWhiteSpace(label) && !string.Equals(label, "Unknown", StringComparison.OrdinalIgnoreCase))
+            return label;
+        var texts = Arr(el, "texts")
+            .Where(t => t.ValueKind == JsonValueKind.String)
+            .Select(t => t.GetString() ?? "")
+            .Where(t => !string.IsNullOrWhiteSpace(t))
+            .Take(3)
+            .ToList();
+        if (texts.Any()) return string.Join(" / ", texts);
+        return string.IsNullOrWhiteSpace(label) ? "(unlabeled)" : label;
+    }
+}
+@{
+    var hasData = Model.HasValue
+        && Model.Value.ValueKind == JsonValueKind.Object
+        && Model.Value.TryGetProperty("enabled", out _);
+    var tc = hasData ? Model!.Value : default;
+    var enabled = hasData && Flag(tc, "enabled");
+    var reason = hasData ? Str(tc, "reason") : "";
+    var summary = hasData ? Str(tc, "summary") : "";
+    var disappeared = hasData ? Arr(tc, "disappeared").ToList() : new List<JsonElement>();
+    var newlyVisible = hasData ? Arr(tc, "newly_visible").ToList() : new List<JsonElement>();
+    var unchangedCount = hasData ? Int(tc, "unchanged_count") : 0;
+    var baselineId = hasData ? Str(tc, "baseline_analysis_id") : "";
+    var elapsed = hasData ? Num(tc, "elapsed_seconds") : null;
+    var alignment = hasData && Flag(tc, "alignment_available");
+}
+<div class="panel" style="margin-top:12px;">
+    <span class="eyebrow">TEMPORAL COMPARISON</span>
+    <h3>Compared with the previous photo of this shelf</h3>
+
+    @if (!hasData)
+    {
+        <p class="muted">The StockVision service did not return temporal comparison data for this upload.</p>
+    }
+    else if (!enabled)
+    {
+        <p class="notice warning"><strong>No comparison was made for this upload.</strong></p>
+        <p class="muted">@reason</p>
+        <p class="muted">
+            This is normal for the <strong>first</strong> photo of a shelf location. Upload a second photo using the
+            <strong>exact same shelf location text</strong> to get a comparison (dropped / added detections).
+        </p>
+    }
+    else
+    {
+        <p><strong>@summary</strong></p>
+        <div class="stat-grid" style="display:flex;gap:24px;flex-wrap:wrap;margin:8px 0 12px;">
+            <div><span class="muted">No longer detected</span><div style="font-size:1.4em;font-weight:700;">@disappeared.Count</div></div>
+            <div><span class="muted">Newly detected</span><div style="font-size:1.4em;font-weight:700;">@newlyVisible.Count</div></div>
+            <div><span class="muted">Matched (unchanged)</span><div style="font-size:1.4em;font-weight:700;">@unchangedCount</div></div>
+        </div>
+        <p class="muted">
+            Comparing detections, not physical stock.
+            @if (!string.IsNullOrWhiteSpace(baselineId)) { <text> Baseline observation: #@baselineId.</text> }
+            @if (elapsed.HasValue) { <text> Time between photos: @TimeSpan.FromSeconds(elapsed.Value).ToString(@"hh\:mm\:ss").</text> }
+            @if (!alignment) { <text> Image alignment was weak, so treat these results with extra caution.</text> }
+        </p>
+
+        @if (disappeared.Count > 0)
+        {
+            <h4>No longer detected in the new photo</h4>
+            <table>
+                <thead><tr><th>Item</th><th>Status</th><th>Confidence (previous)</th></tr></thead>
+                <tbody>
+                @foreach (var item in disappeared)
+                {
+                    var conf = Num(item, "confidence");
+                    <tr>
+                        <td>@ItemTitle(item)</td>
+                        <td>@Str(item, "classification_status")</td>
+                        <td>@(conf.HasValue ? conf.Value.ToString("P1") : "-")</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        }
+
+        @if (newlyVisible.Count > 0)
+        {
+            <h4>Newly detected in the new photo</h4>
+            <table>
+                <thead><tr><th>Item</th><th>Status</th><th>Confidence (current)</th></tr></thead>
+                <tbody>
+                @foreach (var item in newlyVisible)
+                {
+                    var conf = Num(item, "confidence");
+                    <tr>
+                        <td>@ItemTitle(item)</td>
+                        <td>@Str(item, "classification_status")</td>
+                        <td>@(conf.HasValue ? conf.Value.ToString("P1") : "-")</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        }
+
+        @if (disappeared.Count == 0 && newlyVisible.Count == 0)
+        {
+            <p class="muted">No differences were found between the two photos (or neither photo produced detectable items).</p>
+        }
+
+        <p class="notice warning" style="margin-top:10px;">
+            Counts change with camera angle, lighting and how many boxes the model happened to detect. Use this as a hint only;
+            it is <strong>not</strong> proof that products left the shelf, and it never changes stock quantities.
+        </p>
+    }
+</div>

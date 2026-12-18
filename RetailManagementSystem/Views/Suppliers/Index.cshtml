@@ -1,0 +1,2 @@
+@model IEnumerable<RetailManagementSystem.Models.Supplier>
+@{ViewData["Title"]="Suppliers";}<div class="toolbar"><a class="btn primary" asp-action="Create">Add supplier</a></div><div class="panel"><table><thead><tr><th>Name</th><th>Contact</th><th>Phone</th><th>Email</th><th>Status</th><th></th></tr></thead><tbody>@foreach(var x in Model){<tr><td>@x.Name</td><td>@x.ContactName</td><td>@x.Phone</td><td>@x.Email</td><td>@(x.IsActive?"Active":"Inactive")</td><td><a asp-action="Edit" asp-route-id="@x.Id">Edit</a></td></tr>}</tbody></table></div>

@@ -1,0 +1,36 @@
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Shelf analysis result";
+    var result = (JsonDocument)ViewBag.Result;
+    var annotated = ViewBag.AnnotatedImageUrl as string;
+    var observationId = (int)(ViewBag.ObservationId ?? 0);
+}
+<div class="panel">
+    <p><strong>Analysis completed.</strong> The returned detections are suggestions only; they have not changed inventory.</p>
+
+    @if (!string.IsNullOrWhiteSpace(annotated))
+    {
+        <div style="margin:12px 0;">
+            <p class="muted">Annotated image (served by StockVision service):</p>
+            <img src="@annotated" alt="Annotated shelf analysis" style="max-width:100%;border:1px solid #ddd;border-radius:8px;" />
+        </div>
+    }
+
+    @{
+        System.Text.Json.JsonElement? temporal = result.RootElement.TryGetProperty("temporal_change", out var temporalElement)
+            ? temporalElement.Clone()
+            : null;
+    }
+    @await Html.PartialAsync("_TemporalChange", temporal)
+
+    <details style="margin:12px 0;">
+        <summary>Raw API response (JSON)</summary>
+        <pre class="json-result">@result.RootElement.ToString()</pre>
+    </details>
+
+    <div class="form-actions">
+        <a class="btn primary" asp-action="Review" asp-route-id="@observationId">Review saved detections</a>
+        <a class="btn" asp-action="History">History</a>
+        <a class="btn" asp-action="Analyze">Analyze another image</a>
+    </div>
+</div>

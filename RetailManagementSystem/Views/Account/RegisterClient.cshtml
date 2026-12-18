@@ -1,0 +1,19 @@
+@model RetailManagementSystem.ViewModels.RegisterClientVm
+@{ ViewData["Title"]="Create client account"; }
+<div class="panel auth-panel">
+    <h2>Create your client account</h2>
+    <p class="muted">Order products online and get them delivered to your door. Pay by visa online or cash on delivery. We will email you a code to verify your address.</p>
+    <form asp-action="RegisterClient" method="post">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="All" class="validation"></div>
+        <label asp-for="FullName"></label><input asp-for="FullName" />
+        <label asp-for="UserName"></label><input asp-for="UserName" autocomplete="username" />
+        <label asp-for="Email"></label><input asp-for="Email" />
+        <label asp-for="Phone"></label><input asp-for="Phone" />
+        <label asp-for="Address"></label><input asp-for="Address" />
+        <label asp-for="Password"></label><input asp-for="Password" autocomplete="new-password" />
+        <label asp-for="ConfirmPassword"></label><input asp-for="ConfirmPassword" autocomplete="new-password" />
+        <button class="btn primary" type="submit">Create account</button>
+    </form>
+    <a asp-action="Login">Already have an account? Sign in</a>
+</div>

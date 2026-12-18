@@ -1,0 +1,47 @@
+﻿@model IEnumerable<RetailManagementSystem.Models.Alert>
+@{ ViewData["Title"] = "Alerts"; var resolved = (bool)(ViewBag.Resolved ?? false); }
+<div class="toolbar">
+    <form asp-action="RefreshFromStock" method="post" style="display:inline">
+        @Html.AntiForgeryToken()
+        <button class="btn primary" type="submit">Check recorded shelf quantities</button>
+    </form>
+    <a class="btn @(resolved ? "" : "primary")" asp-action="Index" asp-route-resolved="false">Open</a>
+    <a class="btn @(resolved ? "primary" : "")" asp-action="Index" asp-route-resolved="true">Resolved</a>
+</div>
+<div class="panel">
+    <p class="muted">Shelf alerts are based on staff-recorded shelf quantities (not AI). When shelf quantity reaches threshold/zero, the system checks total stock and recommends restock or purchase.</p>
+    <table>
+        <thead>
+            <tr><th>Severity</th><th>Type</th><th>Message</th><th>Created</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+        @foreach (var a in Model)
+        {
+            <tr>
+                <td><span class="tag @(a.Severity=="CRITICAL"?"danger":a.Severity=="HIGH"?"warning":"")">@a.Severity</span></td>
+                <td>@a.AlertType</td>
+                <td>@a.Message</td>
+                <td>@a.CreatedAt.ToString("g")</td>
+                <td class="actions">
+                    @if (!a.IsResolved)
+                    {
+                        <form asp-action="Resolve" method="post" style="display:inline">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@a.Id" />
+                            <button class="btn primary" type="submit">Resolve</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <span class="muted">Resolved @a.ResolvedAt?.ToString("g")</span>
+                    }
+                </td>
+            </tr>
+        }
+        @if (!Model.Any())
+        {
+            <tr><td colspan="5" class="empty">No alerts found.</td></tr>
+        }
+        </tbody>
+    </table>
+</div>

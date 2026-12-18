@@ -1,0 +1,28 @@
+@{
+    ViewData["Title"] = "Verify your email";
+    var email = ViewBag.Email as string;
+    var smtp = ViewBag.SmtpConfigured is true;
+}
+<div class="panel auth-panel">
+    <h2>Check your email</h2>
+    <p class="muted">Enter the 6-digit code we sent to <b>@(email ?? "your email")</b>. The code expires in a few minutes.</p>
+    @if (!smtp)
+    {
+        <div class="notice warning">Development mode: no email server is configured yet (Email:Smtp in appsettings.json), so the code was written to the application log (Visual Studio Output window) instead of being emailed.</div>
+    }
+    <form asp-action="VerifyEmail" method="post">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="All" class="validation"></div>
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" value="@email" required />
+        <label for="code">Verification code</label>
+        <input id="code" name="code" class="otp-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="••••••" required autofocus />
+        <button class="btn primary" type="submit">Verify email</button>
+    </form>
+    <form asp-action="ResendCode" method="post" style="margin-top:6px">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="email" value="@email" />
+        <button class="btn" type="submit">Send a new code</button>
+    </form>
+    <a asp-action="Login">Back to sign in</a>
+</div>

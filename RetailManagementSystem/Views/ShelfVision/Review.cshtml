@@ -1,0 +1,85 @@
+@model IEnumerable<RetailManagementSystem.Models.Detection>
+@using System.Text.Json
+@{
+    var observation = (RetailManagementSystem.Models.ShelfObservation)ViewBag.Observation;
+    var annotated = ViewBag.AnnotatedImageUrl as string;
+    ViewData["Title"] = $"Review observation #{observation.Id}";
+
+    JsonElement? temporal = null;
+    if (!string.IsNullOrWhiteSpace(observation.Notes))
+    {
+        try
+        {
+            using var notesDocument = JsonDocument.Parse(observation.Notes);
+            if (notesDocument.RootElement.TryGetProperty("temporal_change", out var temporalElement))
+            {
+                temporal = temporalElement.Clone();
+            }
+        }
+        catch (JsonException)
+        {
+        }
+    }
+}
+<div class="panel">
+    <p><strong>Captured:</strong> @observation.CapturedAt.ToString("g") &nbsp; | &nbsp; <strong>Shelf:</strong> @(observation.ShelfLocation ?? "-") &nbsp; | &nbsp; <strong>Status:</strong> @observation.Status</p>
+    <p class="notice warning"><strong>Important:</strong> Confirming/correcting/rejecting a detection records staff review only. It does <strong>not</strong> change SQL Server stock quantities.</p>
+    <p class="muted">Choose a status and click <strong>Save review</strong> on that row. Keeping <em>PENDING</em> still allows you to save notes/quantity without a final decision.</p>
+
+    @if (!string.IsNullOrWhiteSpace(annotated))
+    {
+        <div style="margin:12px 0;">
+            <p class="muted">Annotated image (from StockVision):</p>
+            <img src="@annotated" alt="Annotated shelf image" style="max-width:100%;border:1px solid #ddd;border-radius:8px;" />
+        </div>
+    }
+
+    @await Html.PartialAsync("_TemporalChange", temporal)
+
+    @if (!Model.Any())
+    {
+        <p class="empty">No detections were saved for this observation.</p>
+    }
+
+    @foreach (var d in Model)
+    {
+        <form asp-action="UpdateDetection" method="post" class="review-row" style="padding:10px 0;">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" value="@d.Id" />
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;align-items:end;">
+                <div>
+                    <strong>@d.Label</strong>
+                    <div class="muted">Confidence: @d.Confidence.ToString("P1")</div>
+                    <div class="muted">BBox (normalized): x=@d.BboxX.ToString("0.###"), y=@d.BboxY.ToString("0.###"), w=@d.BboxWidth.ToString("0.###"), h=@d.BboxHeight.ToString("0.###")</div>
+                </div>
+                <label>Status
+                    <select name="status">
+                        <option value="PENDING" selected="@(d.Status == "PENDING" ? "selected" : null)">PENDING (no decision yet)</option>
+                        <option value="CONFIRMED" selected="@(d.Status == "CONFIRMED" ? "selected" : null)">CONFIRMED</option>
+                        <option value="CORRECTED" selected="@(d.Status == "CORRECTED" ? "selected" : null)">CORRECTED</option>
+                        <option value="REJECTED" selected="@(d.Status == "REJECTED" ? "selected" : null)">REJECTED</option>
+                    </select>
+                </label>
+                <label>Verified quantity (optional)
+                    <input name="verifiedQuantity" type="number" min="0" value="@(d.VerifiedQuantity?.ToString() ?? "")" />
+                </label>
+                <label>Employee notes
+                    <input name="employeeNotes" value="@d.EmployeeNotes" />
+                </label>
+                <div>
+                    <button class="btn primary" type="submit">Save review</button>
+                    @if (d.ReviewedAt.HasValue)
+                    {
+                        <div class="muted">Reviewed: @d.ReviewedAt.Value.ToString("g")</div>
+                    }
+                </div>
+            </div>
+        </form>
+        <hr />
+    }
+
+    <div class="form-actions">
+        <a class="btn" asp-action="History">Back to history</a>
+        <a class="btn" asp-action="Index">Shelf Vision home</a>
+    </div>
+</div>

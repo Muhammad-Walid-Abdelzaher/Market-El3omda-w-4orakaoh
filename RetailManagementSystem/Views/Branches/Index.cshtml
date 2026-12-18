@@ -1,0 +1,28 @@
+@model List<Branch>
+@{ ViewData["Title"] = "Branches"; }
+<section class="panel">
+    <div class="panel-head"><div><span class="eyebrow">MULTI-BRANCH</span><h3>Branches</h3></div><a class="btn primary" asp-action="Create">Add branch</a></div>
+    <p class="muted">The branch marked <b>Online store</b> is the one whose products clients see on the website and whose team fulfils online orders.</p>
+    <table>
+        <thead><tr><th>Name</th><th>Address</th><th>Phone</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var b in Model)
+        {
+            <tr>
+                <td><b>@b.Name</b> @if (b.IsMainStore) { <span class="tag">Online store</span> }</td>
+                <td>@b.Address</td><td>@b.Phone</td>
+                <td>@(b.IsActive ? "Active" : "Inactive")</td>
+                <td class="actions">
+                    <a class="btn small" asp-action="Edit" asp-route-id="@b.Id">Edit</a>
+                    @if (!b.IsMainStore && b.IsActive)
+                    {
+                        <form asp-action="SetMainStore" method="post" style="display:inline">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@b.Id" /><button class="btn small">Make online store</button></form>
+                    }
+                    <form asp-action="Scope" method="post" style="display:inline">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@b.Id" /><input type="hidden" name="returnUrl" value="/Dashboard" /><button class="btn small">Open dashboard</button></form>
+                </td>
+            </tr>
+        }
+        @if (!Model.Any()) { <tr><td colspan="5" class="empty">No branches yet.</td></tr> }
+        </tbody>
+    </table>
+</section>

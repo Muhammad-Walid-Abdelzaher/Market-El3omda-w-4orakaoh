@@ -1,0 +1,37 @@
+@model StoreIndexVm
+@{ ViewData["Title"] = "Online store"; var isClient = User.IsInRole("Client"); }
+@if (!Model.StoreAvailable)
+{
+    <div class="panel"><p class="empty">The online store is not available right now. Please come back later.</p></div>
+    return;
+}
+<form method="get" class="panel page-actions">
+    <input name="q" value="@Model.Query" placeholder="Search products" />
+    <select name="categoryId" asp-items="@(new SelectList(Model.Categories, "Id", "Name", Model.CategoryId))"><option value="">All categories</option></select>
+    <button class="btn primary">Search</button>
+    @if (!User.Identity!.IsAuthenticated) { <a class="btn" asp-controller="Account" asp-action="Login">Sign in to order</a> }
+</form>
+<div class="store-grid">
+@foreach (var item in Model.Products)
+{
+    var p = item.Product;
+    <article class="panel store-card">
+        @if (!string.IsNullOrEmpty(p.ImagePath)) { <img src="@p.ImagePath" alt="@p.Name" /> } else { <div class="store-noimg">No image</div> }
+        <h3>@p.Name</h3>
+        <small>@p.Brand @p.Size</small>
+        <strong>@p.Price.ToString("N2") EGP</strong>
+        @if (item.Available <= 0) { <span class="tag danger">Out of stock</span> }
+        else if (isClient)
+        {
+            <form asp-action="AddToCart" method="post" class="actions">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="productId" value="@p.Id" />
+                <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />
+                <input type="number" name="quantity" value="1" min="1" max="@item.Available" style="width:70px" />
+                <button class="btn primary small">Add to cart</button>
+            </form>
+        }
+    </article>
+}
+@if (!Model.Products.Any()) { <p class="empty">No products match your search.</p> }
+</div>

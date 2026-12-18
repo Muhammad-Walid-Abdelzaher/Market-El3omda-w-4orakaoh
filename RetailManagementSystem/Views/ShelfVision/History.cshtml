@@ -1,0 +1,33 @@
+@model IEnumerable<RetailManagementSystem.Models.ShelfObservation>
+@{ViewData["Title"]="Shelf vision history";}
+<div class="panel">
+    <table>
+        <thead><tr><th>ID</th><th>Captured</th><th>Shelf</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody>
+        @foreach (var x in Model)
+        {
+            <tr>
+                <td>#@x.Id</td>
+                <td>@x.CapturedAt.ToString("g")</td>
+                <td>@x.ShelfLocation</td>
+                <td>@x.Status</td>
+                <td class="actions">
+                    <a asp-action="Review" asp-route-id="@x.Id">Review detections</a>
+                    @if (User.IsInRole("Employee"))
+                    {
+                        <form asp-action="DeleteObservation" method="post" style="display:inline" onsubmit="return confirm('Delete this shelf observation and its detections?');">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@x.Id" />
+                            <button class="link-danger" type="submit">Delete shelf</button>
+                        </form>
+                    }
+                </td>
+            </tr>
+        }
+        @if (!Model.Any())
+        {
+            <tr><td colspan="5" class="empty">No shelf observations yet.</td></tr>
+        }
+        </tbody>
+    </table>
+</div>

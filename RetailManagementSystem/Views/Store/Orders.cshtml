@@ -1,0 +1,27 @@
+@model List<Sale>
+@{ ViewData["Title"] = "My orders"; }
+<section class="panel">
+    <table>
+        <thead><tr><th>Order</th><th>Date</th><th>Items</th><th>Total</th><th>Payment</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var o in Model)
+        {
+            <tr>
+                <td>#@o.Id</td>
+                <td>@o.SaleDate.ToString("dd MMM yyyy HH:mm")</td>
+                <td>@foreach (var i in o.Items) { <div>@i.Quantity × @i.Product?.Name</div> }</td>
+                <td>@o.TotalAmount.ToString("N2") EGP</td>
+                <td>@(o.PaymentMethod == "CARD" ? "Visa (paid online)" : "Cash on delivery") — @o.PaymentStatus</td>
+                <td>@o.DeliveryStatus</td>
+                <td>
+                    @if (o.DeliveryStatus == "PENDING")
+                    {
+                        <form asp-action="CancelOrder" method="post" onsubmit="return confirm('Cancel this order?');">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@o.Id" /><button class="link-danger">Cancel</button></form>
+                    }
+                </td>
+            </tr>
+        }
+        @if (!Model.Any()) { <tr><td colspan="7" class="empty">You have not placed any orders yet.</td></tr> }
+        </tbody>
+    </table>
+</section>

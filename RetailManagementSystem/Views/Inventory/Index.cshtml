@@ -1,0 +1,14 @@
+@model List<Inventory>
+@{ViewData["Title"]="Inventory";}
+<div class="page-actions"><form method="get" class="search"><input name="q" value="@ViewBag.Query" placeholder="Search product or barcode"/><button class="btn">Search</button></form><a class="btn primary" asp-action="Receive">+ Receive stock</a></div>
+<section class="panel"><table><thead><tr><th>Product</th><th>Barcode</th><th>Total stock</th><th>Verified shelf qty</th><th>Minimum</th><th>Updated</th><th>Status</th></tr></thead><tbody>@foreach(var i in Model){var state=RetailManagementSystem.Services.StockState.Of(i.QuantityInStock,i.Product?.MinStockLevel??0);<tr><td><b>@i.Product?.Name</b><small>@i.Product?.ShelfLocation</small></td><td>@i.Product?.Barcode</td><td>@i.QuantityInStock</td><td>@if(i.Id>0){<form asp-action="UpdateShelfQuantity" method="post" class="inline-form">@Html.AntiForgeryToken()<input type="hidden" name="productId" value="@i.ProductId"/><input type="number" name="quantityOnShelf" min="0" value="@i.QuantityOnShelf" placeholder="Not counted"/><button class="btn small">Save count</button></form><small>Last count: @(i.LastCountedAt?.ToString("g")??"Never")</small>}else{<small>Never received in this branch</small>}</td><td>@i.Product?.MinStockLevel</td><td>@(i.Id>0?i.UpdatedAt.ToString("dd MMM yyyy HH:mm"):"-")</td><td><span class="tag @RetailManagementSystem.Services.StockState.Css(state)">@state</span></td></tr>}@if(!Model.Any()){<tr><td colspan="7" class="empty">No products found.</td></tr>}</tbody></table></section>
+
+@{ var pending = (List<ReceivingTask>)(ViewBag.PendingReceiving ?? new List<ReceivingTask>()); }
+@if (pending.Any())
+{
+<section class="panel"><div class="panel-head"><div><span class="eyebrow">WAITING FOR AN EMPLOYEE</span><h3>Pending receiving tasks</h3></div></div>
+<table><thead><tr><th>Product</th><th>Qty</th><th>Assigned to</th><th>Created</th><th></th></tr></thead><tbody>
+@foreach (var t in pending){<tr><td>@t.Product?.Name</td><td>@t.Quantity</td><td>@t.AssignedToName</td><td>@t.CreatedAt.ToString("dd MMM, HH:mm")</td>
+<td><form asp-action="CancelReceiving" method="post">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@t.Id" /><button class="link-danger">Cancel</button></form></td></tr>}
+</tbody></table></section>
+}

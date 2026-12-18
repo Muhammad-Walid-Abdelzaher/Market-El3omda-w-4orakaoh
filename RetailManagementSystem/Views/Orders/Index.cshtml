@@ -1,0 +1,44 @@
+@model List<Sale>
+@{
+    ViewData["Title"] = "Online orders";
+    var staff = (List<ApplicationUser>)ViewBag.DeliveryStaff;
+    var names = (Dictionary<int, string>)ViewBag.DriverNames;
+}
+<section class="panel">
+    @if (!(bool)ViewBag.IsOnlineBranch) { <p class="muted">Your branch is not the online store, so it does not receive online orders.</p> }
+    <table>
+        <thead><tr><th>Order</th><th>Customer</th><th>Address</th><th>Items</th><th>Total / payment</th><th>Status</th><th>Delivery person</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var o in Model)
+        {
+            <tr>
+                <td>#@o.Id<small>@o.SaleDate.ToString("dd MMM HH:mm")</small></td>
+                <td>@o.CustomerName<small>@o.CustomerPhone</small></td>
+                <td>@o.DeliveryAddress</td>
+                <td>@foreach (var i in o.Items) { <div>@i.Quantity × @i.Product?.Name</div> }</td>
+                <td>@o.TotalAmount.ToString("N2") EGP<small>@(o.PaymentMethod == "CARD" ? "Visa (paid online)" : "Cash on delivery") — @o.PaymentStatus</small></td>
+                <td>@o.DeliveryStatus</td>
+                <td>
+                    @if (o.DeliveryStatus == "PENDING")
+                    {
+                        <form asp-action="Assign" method="post" class="actions">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@o.Id" />
+                            <select name="deliveryUserId" asp-items="@(new SelectList(staff, "Id", "FullName", o.DeliveryUserId))"><option value="">Select…</option></select>
+                            <button class="btn small">Assign</button>
+                        </form>
+                    }
+                    else { @(o.DeliveryUserId.HasValue && names.TryGetValue(o.DeliveryUserId.Value, out var n) ? n : "") }
+                </td>
+                <td>
+                    @if (o.DeliveryStatus is "PENDING" or "OUT_FOR_DELIVERY")
+                    {
+                        <form asp-action="Cancel" method="post" onsubmit="return confirm('Cancel this order and return the stock?');">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@o.Id" /><button class="link-danger">Cancel</button></form>
+                    }
+                </td>
+            </tr>
+        }
+        @if (!Model.Any()) { <tr><td colspan="8" class="empty">No online orders yet.</td></tr> }
+        </tbody>
+    </table>
+</section>

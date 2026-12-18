@@ -1,0 +1,276 @@
+@model DashboardVm
+@using RetailManagementSystem.Services
+@{
+    ViewData["Title"] = "Overview";
+    var isAdmin = User.IsInRole("Admin");
+    // Admin has no manager inventory page; the inventory report respects the branch picked in the top bar.
+    var inventoryUrl = isAdmin ? Url.Action("Inventory", "Reports") : Url.Action("Index", "Inventory");
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+
+    // ---- donut (stock health) ----
+    var totalStock = Model.InStock + Model.LowStock + Model.OutOfStock;
+    var segments = new[] {
+        (Label: StockState.InStock, Value: Model.InStock, Color: "var(--green)"),
+        (Label: StockState.Low, Value: Model.LowStock, Color: "var(--amber)"),
+        (Label: StockState.Out, Value: Model.OutOfStock, Color: "var(--red)") };
+    const double R = 62; var circ = 2 * Math.PI * R;
+
+    // ---- vertical bars (last 7 days) ----
+    var maxDay = Math.Max(1, Model.Last7Days.Select(p => p.Value).DefaultIfEmpty(0).Max());
+    var niceMax = NiceCeiling(maxDay);
+    const double PlotLeft = 52, PlotRight = 548, PlotTop = 14, PlotBottom = 178;
+    var slot = (PlotRight - PlotLeft) / Math.Max(1, Model.Last7Days.Count);
+    var week = Model.Last7Days.Sum(p => p.Value);
+
+    static double NiceCeiling(double v) { var mag = Math.Pow(10, Math.Floor(Math.Log10(v))); var n = v / mag; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * mag; }
+    static string Short(double v) => v >= 1_000_000 ? (v / 1_000_000).ToString("0.#") + "M" : v >= 1000 ? (v / 1000).ToString("0.#") + "k" : v.ToString("0");
+}
+@{
+    var hour = DateTime.Now.Hour;
+    var greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+    // Quick actions: only pages this role can already open.
+    var quick = isAdmin
+        ? new[] { ("Sales reports", Url.Action("Sales", "Reports"), "chart"), ("Inventory reports", Url.Action("Inventory", "Reports"), "boxes"), ("Branches", Url.Action("Index", "Branches"), "building"), ("Accounts", Url.Action("Index", "Users"), "users") }
+        : new[] { ("Add product", Url.Action("Create", "Products"), "plus"), ("Receive stock", Url.Action("Receive", "Inventory"), "inbox"), ("Alerts", Url.Action("Index", "Alerts"), "bell"), ("Sales reports", Url.Action("Sales", "Reports"), "chart") };
+}
+<section class="hero hero-brand">
+    <div>
+        <span class="eyebrow">Business snapshot &middot; @DateTime.Now.ToString("dddd, dd MMM")</span>
+        <h2>@greeting, <span class="gradient-text">@(User.Identity?.Name)</span></h2>
+        <p>@Model.ScopeName &mdash; @(Model.IsAllBranches ? "totals across all branches." : "numbers for this branch only.")</p>
+    </div>
+    <nav class="quick-actions" aria-label="Quick actions">
+        @foreach (var (label, url, icon) in quick)
+        {
+            <a class="quick-action" href="@url"><svg class="icon" aria-hidden="true"><use href="#i-@icon" /></svg><span>@label</span></a>
+        }
+    </nav>
+</section>
+
+<div class="stats">
+    <article class="stat"><i class="stat-icon" aria-hidden="true"><svg class="icon"><use href="#i-package" /></svg></i><span>Product types</span><strong>@Model.ProductTypes</strong><small>@(Model.IsAllBranches ? "Different products in stock across branches" : "Different products in stock in this branch")</small></article>
+    <article class="stat"><i class="stat-icon is-warning" aria-hidden="true"><svg class="icon"><use href="#i-alert" /></svg></i><span>Low stock</span><strong class="warning-text">@Model.LowStock</strong><small>At or below minimum level</small></article>
+    <article class="stat"><i class="stat-icon is-danger" aria-hidden="true"><svg class="icon"><use href="#i-boxes" /></svg></i><span>Out of stock</span><strong class="danger-text">@Model.OutOfStock</strong><small>Zero quantity, needs restocking</small></article>
+    <article class="stat"><i class="stat-icon" aria-hidden="true"><svg class="icon"><use href="#i-receipt" /></svg></i><span>Sales today</span><strong>@Model.TodaySales.ToString("N2") <small>EGP</small></strong><small>Completed sales</small></article>
+</div>
+
+<div class="chart-grid">
+    <section class="panel chart-panel">
+        <div class="panel-head"><div><span class="eyebrow">STOCK HEALTH</span><h3>Product status</h3></div><a href="@inventoryUrl">View inventory</a></div>
+        <div class="donut-wrap">
+            <svg viewBox="0 0 160 160" class="donut" role="img" aria-label="Stock status breakdown">
+                <circle cx="80" cy="80" r="@R" fill="none" stroke="var(--chart-track)" stroke-width="18" />
+                @if (totalStock > 0)
+                {
+                    double offset = 0;
+                    foreach (var s in segments.Where(s => s.Value > 0))
+                    {
+                        var len = circ * s.Value / totalStock;
+                        var gap = segments.Count(x => x.Value > 0) > 1 ? 2 : 0;
+                        <circle class="tip-target" cx="80" cy="80" r="@R" fill="none" stroke="@s.Color" stroke-width="18"
+                                stroke-dasharray="@(Math.Max(0, len - gap).ToString(inv)) @((circ - Math.Max(0, len - gap)).ToString(inv))"
+                                stroke-dashoffset="@((-offset).ToString(inv))" transform="rotate(-90 80 80)"
+                                data-tip="@s.Label: @s.Value (@((100.0 * s.Value / totalStock).ToString("0"))%)" />
+                        offset += len;
+                    }
+                }
+                <text x="80" y="76" text-anchor="middle" class="donut-num">@totalStock</text>
+                <text x="80" y="95" text-anchor="middle" class="donut-cap">@(Model.IsAllBranches ? "branch items" : "products")</text>
+            </svg>
+            <ul class="legend">
+                @foreach (var s in segments)
+                {
+                    <li><i style="background:@s.Color"></i><span>@s.Label</span><b>@s.Value</b><small>@(totalStock == 0 ? "0" : (100.0 * s.Value / totalStock).ToString("0"))%</small></li>
+                }
+            </ul>
+        </div>
+    </section>
+
+    <section class="panel chart-panel">
+        <div class="panel-head"><div><span class="eyebrow">LAST 7 DAYS</span><h3>Daily sales</h3></div><span class="muted">Week total <b>@week.ToString("N2") EGP</b></span></div>
+        <svg viewBox="0 0 560 206" class="bars" role="img" aria-label="Daily sales for the last 7 days">
+            @for (var g = 0; g <= 4; g++)
+            {
+                var y = PlotBottom - (PlotBottom - PlotTop) * g / 4.0;
+                <g><line x1="@PlotLeft" x2="@PlotRight" y1="@y.ToString(inv)" y2="@y.ToString(inv)" class="@(g == 0 ? "axis" : "grid")" />
+                <text x="@(PlotLeft - 8)" y="@((y + 3).ToString(inv))" text-anchor="end" class="tick">@Short(niceMax * g / 4)</text></g>
+            }
+            @{ var maxIdx = Model.Last7Days.FindIndex(p => p.Value == Model.Last7Days.Max(x => x.Value)); }
+            @for (var i = 0; i < Model.Last7Days.Count; i++)
+            {
+                var p = Model.Last7Days[i];
+                var w = Math.Min(44, slot * 0.56);
+                var x = PlotLeft + slot * i + (slot - w) / 2;
+                var h = (PlotBottom - PlotTop) * p.Value / niceMax;
+                var top = PlotBottom - h;
+                var rr = Math.Min(4, h);
+                <rect class="hit tip-target" x="@((PlotLeft + slot * i).ToString(inv))" y="@PlotTop" width="@slot.ToString(inv)" height="@(PlotBottom - PlotTop)" data-tip="@p.Label: @p.Value.ToString("N2") EGP" />
+                @if (h > 0.5)
+                {
+                    <path class="bar" d="M@(x.ToString(inv)),@PlotBottom V@((top + rr).ToString(inv)) Q@(x.ToString(inv)),@(top.ToString(inv)) @((x + rr).ToString(inv)),@(top.ToString(inv)) H@((x + w - rr).ToString(inv)) Q@((x + w).ToString(inv)),@(top.ToString(inv)) @((x + w).ToString(inv)),@((top + rr).ToString(inv)) V@PlotBottom Z" />
+                }
+                @if (i == maxIdx && p.Value > 0)
+                {
+                    <g><text x="@((x + w / 2).ToString(inv))" y="@((top - 6).ToString(inv))" text-anchor="middle" class="val">@Short(p.Value)</text></g>
+                }
+                <g><text x="@((x + w / 2).ToString(inv))" y="@(PlotBottom + 18)" text-anchor="middle" class="tick">@p.Label</text></g>
+            }
+        </svg>
+    </section>
+</div>
+
+<div class="stats">
+    <article class="stat"><i class="stat-icon is-success" aria-hidden="true"><svg class="icon"><use href="#i-trend" /></svg></i><span>Profit today</span><strong class="@(Model.ProfitToday < 0 ? "danger-text" : "")">@Model.ProfitToday.ToString("N2") <small>EGP</small></strong><small>Sales minus cost, after returns</small></article>
+    <article class="stat"><i class="stat-icon is-success" aria-hidden="true"><svg class="icon"><use href="#i-coins" /></svg></i><span>Profit (30 days)</span><strong class="@(Model.Profit30 < 0 ? "danger-text" : "")">@Model.Profit30.ToString("N2") <small>EGP</small></strong><small>Margin @Model.Margin30.ToString("0.#")% of @Model.NetRevenue30.ToString("N0") EGP net sales</small></article>
+    <article class="stat"><i class="stat-icon is-warning" aria-hidden="true"><svg class="icon"><use href="#i-undo" /></svg></i><span>Returns today</span><strong class="@(Model.ReturnsTodayCount > 0 ? "warning-text" : "")">@Model.ReturnsToday.ToString("N2") <small>EGP</small></strong><small>@Model.ReturnsTodayCount refund(s) processed</small></article>
+    <article class="stat"><i class="stat-icon is-warning" aria-hidden="true"><svg class="icon"><use href="#i-undo" /></svg></i><span>Returns (30 days)</span><strong class="@(Model.ReturnRate30 >= 5 ? "danger-text" : Model.Returns30Count > 0 ? "warning-text" : "")">@Model.Returns30.ToString("N2") <small>EGP</small></strong><small>@Model.Returns30Count refund(s), @Model.ReturnedUnits30 units · @Model.ReturnRate30.ToString("0.#")% of sales</small></article>
+</div>
+
+<div class="chart-grid">
+    <section class="panel chart-panel">
+        <div class="panel-head"><div><span class="eyebrow">LAST 7 DAYS</span><h3>Daily profit</h3></div><span class="muted">Week total <b>@Model.ProfitLast7Days.Sum(p => p.Value).ToString("N2") EGP</b></span></div>
+        @{ var maxProfit = Math.Max(1, Model.ProfitLast7Days.Select(p => Math.Abs(p.Value)).DefaultIfEmpty(0).Max()); }
+        <div class="hbars">
+            @foreach (var p in Model.ProfitLast7Days)
+            {
+                <div class="hbar tip-target" data-tip="@p.Label: @p.Value.ToString("N2") EGP profit">
+                    <span class="hbar-label">@p.Label</span>
+                    <span class="hbar-track"><span class="hbar-fill" style="width:@((100 * Math.Abs(p.Value) / maxProfit).ToString("0.#", inv))%"></span></span>
+                    <b class="@(p.Value < 0 ? "danger-text" : "")">@(p.Value < 0 ? "-" : "")@Short(Math.Abs(p.Value))</b>
+                </div>
+            }
+        </div>
+    </section>
+    <section class="panel chart-panel">
+        <div class="panel-head"><div><span class="eyebrow">LAST 30 DAYS</span><h3>Most returned products</h3></div><span class="muted">Units returned</span></div>
+        @if (Model.TopReturned.Any())
+        {
+            var maxRet = Model.TopReturned.Max(p => p.Value);
+            <div class="hbars">
+                @foreach (var p in Model.TopReturned)
+                {
+                    <div class="hbar tip-target" data-tip="@p.Label: @p.Value units returned">
+                        <span class="hbar-label">@p.Label</span>
+                        <span class="hbar-track"><span class="hbar-fill" style="width:@((100 * p.Value / maxRet).ToString("0.#", inv))%"></span></span>
+                        <b>@p.Value</b>
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <p class="empty">No returns in the last 30 days.</p>
+        }
+    </section>
+</div>
+
+<div class="chart-grid">
+    <section class="panel chart-panel">
+        <div class="panel-head"><div><span class="eyebrow">LAST 30 DAYS</span><h3>Top selling products</h3></div><span class="muted">Units sold</span></div>
+        @if (Model.TopProducts.Any())
+        {
+            var maxUnits = Model.TopProducts.Max(p => p.Value);
+            <div class="hbars">
+                @foreach (var p in Model.TopProducts)
+                {
+                    <div class="hbar tip-target" data-tip="@p.Label: @p.Value units">
+                        <span class="hbar-label">@p.Label</span>
+                        <span class="hbar-track"><span class="hbar-fill" style="width:@((100 * p.Value / maxUnits).ToString("0.#", inv))%"></span></span>
+                        <b>@p.Value</b>
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <p class="empty">No sales in the last 30 days.</p>
+        }
+    </section>
+
+    @if (Model.IsAllBranches && isAdmin)
+    {
+        <section class="panel chart-panel">
+            <div class="panel-head"><div><span class="eyebrow">BRANCH COMPARISON</span><h3>Sales by branch (7 days)</h3></div><span class="muted">EGP</span></div>
+            @if (Model.BranchSales.Any(b => b.Value > 0))
+            {
+                var maxB = Model.BranchSales.Max(b => b.Value);
+                <div class="hbars">
+                    @foreach (var b in Model.BranchSales)
+                    {
+                        <div class="hbar tip-target" data-tip="@b.Label: @b.Value.ToString("N2") EGP">
+                            <span class="hbar-label">@b.Label</span>
+                            <span class="hbar-track"><span class="hbar-fill" style="width:@((100 * b.Value / maxB).ToString("0.#", inv))%"></span></span>
+                            <b>@Short(b.Value)</b>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <p class="empty">No branch sales in the last 7 days.</p>
+            }
+        </section>
+    }
+    else
+    {
+        <section class="panel chart-panel">
+            <div class="panel-head"><div><span class="eyebrow">SHELF VISION AI</span><h3>Shelf monitoring</h3></div></div>
+            <div class="mini-stats">
+                <div><strong>@Model.ShelfScans30Days</strong><small>Shelf scans in the last 30 days</small></div>
+                <div><strong class="@(Model.PendingDetections > 0 ? "warning-text" : "")">@Model.PendingDetections</strong><small>AI detections waiting for review</small></div>
+                <div><strong class="@(Model.OpenAlerts > 0 ? "danger-text" : "")">@Model.OpenAlerts</strong><small>Open stock alerts</small></div>
+            </div>
+            <p class="muted">Scans are done by this branch's employees and only show this branch's data.</p>
+        </section>
+    }
+</div>
+
+<div class="two-col">
+    <section class="panel">
+        <div class="panel-head"><div><span class="eyebrow">INVENTORY WATCH</span><h3>Products to review</h3></div><a href="@inventoryUrl">View inventory</a></div>
+        <table><thead><tr><th>Product</th><th>On hand</th><th>Minimum</th><th>Status</th></tr></thead><tbody>
+        @foreach (var p in Model.ReviewRows)
+        {
+            <tr><td><b>@p.Name</b><small>@p.Sku</small></td><td>@p.OnHand</td><td>@p.Minimum</td><td><span class="tag @StockState.Css(p.State)">@p.State</span></td></tr>
+        }
+        @if (!Model.ReviewRows.Any()) { <tr><td colspan="4" class="empty">All active products are above their minimum level.</td></tr> }
+        </tbody></table>
+    </section>
+    <section class="panel">
+        <div class="panel-head"><div><span class="eyebrow">LAST 30 DAYS</span><h3>Slow movers</h3></div><span class="muted">In stock, selling the least</span></div>
+        <table><thead><tr><th>Product</th><th>Sold (30 days)</th><th>On hand</th><th>Last sold</th></tr></thead><tbody>
+        @foreach (var s in Model.SlowMovers)
+        {
+            <tr><td><b>@s.Name</b></td><td>@if (s.UnitsSold == 0) { <span class="tag warning">No sales</span> } else { @s.UnitsSold }</td><td>@s.OnHand</td><td>@(s.LastSold?.ToString("dd MMM yyyy") ?? "Never")</td></tr>
+        }
+        @if (!Model.SlowMovers.Any()) { <tr><td colspan="4" class="empty">No products in stock yet.</td></tr> }
+        </tbody></table>
+    </section>
+</div>
+
+<div>
+    <section class="panel">
+        <div class="panel-head"><div><span class="eyebrow">LATEST ACTIVITY</span><h3>Recent sales</h3></div></div>
+        <table><thead><tr><th>Receipt</th><th>Date</th><th>Total</th></tr></thead><tbody>
+        @foreach (var s in Model.RecentSales) { <tr><td>#@s.Id</td><td>@s.SaleDate.ToString("dd MMM, HH:mm")</td><td>@s.TotalAmount.ToString("N2") EGP</td></tr> }
+        @if (!Model.RecentSales.Any()) { <tr><td colspan="3" class="empty">No sales recorded yet.</td></tr> }
+        </tbody></table>
+    </section>
+</div>
+
+<div id="chartTip" class="chart-tip" hidden></div>
+@section Scripts {
+<script>
+(function () {
+    var tip = document.getElementById('chartTip');
+    document.querySelectorAll('.tip-target').forEach(function (el) {
+        el.addEventListener('mousemove', function (e) {
+            tip.textContent = el.getAttribute('data-tip'); tip.hidden = false;
+            tip.style.left = (e.clientX + 14) + 'px'; tip.style.top = (e.clientY + 14) + 'px';
+            el.classList.add('is-hover');
+        });
+        el.addEventListener('mouseleave', function () { tip.hidden = true; el.classList.remove('is-hover'); });
+    });
+})();
+</script>
+}

@@ -1,0 +1,14 @@
+@model Branch
+@{ ViewData["Title"] = Model.Id == 0 ? "Add branch" : "Edit branch"; }
+<form method="post" class="panel form-panel">
+    @Html.AntiForgeryToken()
+    <div asp-validation-summary="All" class="validation"></div>
+    <input asp-for="Id" type="hidden" />
+    <div class="form-grid">
+        <label>Branch name *<input asp-for="Name" required /><span asp-validation-for="Name"></span></label>
+        <label>Phone<input asp-for="Phone" /></label>
+        <label class="wide">Address<input asp-for="Address" /></label>
+        @if (Model.Id != 0) { <label><input asp-for="IsActive" /> Active</label> }
+    </div>
+    <div class="form-actions"><a class="btn" asp-action="Index">Cancel</a><button class="btn primary">Save branch</button></div>
+</form>

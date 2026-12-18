@@ -1,0 +1,25 @@
+@model List<InventoryReportRow>
+@using RetailManagementSystem.Services
+@{
+    ViewData["Title"] = "Inventory report";
+    var counts = (Dictionary<string, int>)ViewBag.Counts;
+    var current = ViewBag.Status as string;
+    var filters = new[] { ("", "All"), (StockState.InStock, StockState.InStock), (StockState.Low, StockState.Low), (StockState.Out, StockState.Out) };
+}
+<div class="page-actions">
+    <div class="actions">
+        @foreach (var (value, label) in filters)
+        {
+            var n = value == "" ? counts.Values.Sum() : counts.GetValueOrDefault(value);
+            <a class="btn small @(current == value || (value == "" && string.IsNullOrEmpty(current)) ? "primary" : "")" asp-action="Inventory" asp-route-status="@value">@label (@n)</a>
+        }
+    </div>
+    <a class="btn primary" asp-action="ExportInventory">Export CSV</a>
+</div>
+<section class="panel"><table><thead><tr><th>Branch</th><th>Product</th><th>Barcode</th><th>Total stock</th><th>Shelf qty</th><th>Minimum</th><th>Status</th></tr></thead><tbody>
+@foreach (var i in Model)
+{
+    <tr><td>@i.BranchName</td><td><b>@i.Product.Name</b></td><td>@i.Product.Barcode</td><td>@i.QuantityInStock</td><td>@(i.QuantityOnShelf?.ToString() ?? "-")</td><td>@i.Product.MinStockLevel</td><td><span class="tag @StockState.Css(i.State)">@i.State</span></td></tr>
+}
+@if (!Model.Any()) { <tr><td colspan="7" class="empty">No products match.</td></tr> }
+</tbody></table></section>

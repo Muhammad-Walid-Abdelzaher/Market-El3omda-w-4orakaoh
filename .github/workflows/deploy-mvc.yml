@@ -1,0 +1,66 @@
+# Build the ASP.NET Core MVC app (RetailManagementSystem/) and deploy it to MonsterASP.NET with Web Deploy.
+# Runs on every push to main that changes the MVC folder, or by hand from the Actions tab ("Run workflow").
+# Pattern from MonsterASP's guide "Deploy with GitHub Actions".
+#
+# Repository secrets needed (GitHub: Settings -> Secrets and variables -> Actions -> New repository secret):
+#   WEBSITE_NAME          site119059
+#   SERVER_COMPUTER_NAME  https://site119059.siteasp.net:8172
+#   SERVER_USERNAME       site119059
+#   SERVER_PASSWORD       WebDeploy password (MonsterASP -> Deploy -> Visual Studio access)
+#   DB_CONNECTION_STRING  the full SQL Server connection string for db88836
+#   STOCKVISION_URL       https://defensive-bolster-magenta.ngrok-free.dev/
+
+name: Deploy MVC to MonsterASP
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'RetailManagementSystem/**'
+      - '.github/workflows/deploy-mvc.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-monsterasp
+  cancel-in-progress: false
+
+jobs:
+  build_and_deploy:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish
+        run: dotnet publish RetailManagementSystem/RetailManagementSystem.csproj --configuration Release --output ./publish
+
+      # appsettings.Production.json is not in the repository (it holds the database password),
+      # so it is written here from the repository secrets.
+      - name: Write production settings
+        shell: pwsh
+        env:
+          DB_CONNECTION_STRING: ${{ secrets.DB_CONNECTION_STRING }}
+          STOCKVISION_URL: ${{ secrets.STOCKVISION_URL }}
+        run: |
+          if (-not $env:DB_CONNECTION_STRING) { throw "Secret DB_CONNECTION_STRING is missing." }
+          if (-not $env:STOCKVISION_URL) { throw "Secret STOCKVISION_URL is missing." }
+          $settings = [ordered]@{
+            ConnectionStrings = [ordered]@{ RetailDatabase = $env:DB_CONNECTION_STRING }
+            StockVision       = [ordered]@{ BaseUrl = $env:STOCKVISION_URL }
+            Logging           = [ordered]@{ LogLevel = [ordered]@{ Default = 'Warning'; 'Microsoft.AspNetCore' = 'Warning' } }
+          }
+          $settings | ConvertTo-Json -Depth 5 | Set-Content -Path ./publish/appsettings.Production.json -Encoding utf8
+
+      - name: Deploy to MonsterASP (Web Deploy)
+        uses: rasmusbuchholdt/simply-web-deploy@2.1.0
+        with:
+          website-name: ${{ secrets.WEBSITE_NAME }}
+          server-computer-name: ${{ secrets.SERVER_COMPUTER_NAME }}
+          server-username: ${{ secrets.SERVER_USERNAME }}
+          server-password: ${{ secrets.SERVER_PASSWORD }}
+          source-path: '\publish\'
+          # Keep files that only exist on the server (e.g. product images uploaded on the live site).
+          target-delete: false

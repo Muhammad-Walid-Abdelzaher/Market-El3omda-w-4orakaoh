@@ -1,0 +1,37 @@
+﻿@model RetailManagementSystem.Models.Sale
+@{ ViewData["Title"] = $"Return sale #{Model.Id}"; }
+<div class="panel">
+    <p><strong>Sale date:</strong> @Model.SaleDate.ToString("g") &nbsp; | &nbsp; <strong>Total:</strong> @Model.TotalAmount.ToString("N2") &nbsp; | &nbsp; <strong>Cashier:</strong> @(Model.CashierName ?? "-")</p>
+    <p class="muted">You can return part of a sold quantity. Returned quantity cannot exceed the original sold quantity (and previous returns are checked server-side).</p>
+
+    @foreach (var item in Model.Items)
+    {
+        <form asp-action="Create" method="post" class="return-row" style="padding:10px 0;">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="saleId" value="@Model.Id" />
+            <input type="hidden" name="saleItemId" value="@item.Id" />
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;align-items:end;">
+                <div>
+                    <strong>@item.Product?.Name</strong>
+                    <div class="muted">Sold: @item.Quantity x @item.UnitPrice.ToString("N2")</div>
+                </div>
+                <label>Return quantity
+                    <input name="quantity" type="number" min="1" max="@item.Quantity" value="1" />
+                </label>
+                <label>Refund method
+                    <select name="refundMethod">
+                        <option value="CASH">CASH</option>
+                        <option value="CARD">CARD</option>
+                        <option value="STORE_CREDIT">STORE_CREDIT</option>
+                    </select>
+                </label>
+                <label style="display:flex;gap:8px;align-items:center;">
+                    <input type="checkbox" name="restoreStock" value="true" />
+                    Restore returned items to stock (only if resellable)
+                </label>
+                <div><button class="btn primary" type="submit">Process return</button></div>
+            </div>
+        </form>
+        <hr />
+    }
+</div>

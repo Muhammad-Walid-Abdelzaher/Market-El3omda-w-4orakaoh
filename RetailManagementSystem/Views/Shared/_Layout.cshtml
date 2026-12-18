@@ -1,0 +1,234 @@
+@inject RetailManagementSystem.Services.BranchContext ScopeCtx
+@inject RetailManagementSystem.Data.RetailDbContext Db
+@using RetailManagementSystem.Services
+@{
+    var isAuth = User.Identity?.IsAuthenticated == true;
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+
+    // Navigation: the same links each role had before, now grouped. (Label, Controller, Action, Icon, MatchAction)
+    var groups = new List<(string Title, List<(string Label, string Controller, string Action, string Icon, bool MatchAction)> Items)>();
+    void Add(string title, params (string, string, string, string, bool)[] items) => groups.Add((title, items.ToList()));
+
+    if (isAuth)
+    {
+        if (User.IsInRole(AppRoles.Admin))
+        {
+            Add("Overview", ("Dashboard", "Dashboard", "Index", "dashboard", false));
+            Add("Organization", ("Branches", "Branches", "Index", "building", false), ("Accounts", "Users", "Index", "users", false));
+            Add("Reports", ("Sales reports", "Reports", "Sales", "chart", true), ("Inventory reports", "Reports", "Inventory", "boxes", true), ("Audit log", "AuditLogs", "Index", "file", false));
+        }
+        if (User.IsInRole(AppRoles.Manager))
+        {
+            Add("Overview", ("Branch dashboard", "Dashboard", "Index", "dashboard", false));
+            Add("Catalog", ("Products", "Products", "Index", "package", false), ("Categories", "Categories", "Index", "tag", false), ("Suppliers", "Suppliers", "Index", "truck", false));
+            Add("Stock", ("Inventory", "Inventory", "Index", "warehouse", true), ("Receive stock", "Inventory", "Receive", "inbox", true), ("Alerts", "Alerts", "Index", "bell", false), ("Restocking", "Restocking", "Index", "refresh", false), ("Stock thresholds", "Thresholds", "Index", "sliders", false));
+            Add("Sales", ("Online orders", "Orders", "Index", "bag", false), ("Sales reports", "Reports", "Sales", "chart", true), ("Inventory reports", "Reports", "Inventory", "boxes", true));
+            Add("Team", ("Staff accounts", "Users", "Index", "user-cog", false));
+        }
+        if (User.IsInRole(AppRoles.Cashier))
+            Add("Checkout", ("Point of Sale", "Pos", "Index", "scan", false), ("Returns", "Returns", "Index", "undo", false));
+        if (User.IsInRole(AppRoles.Employee))
+            Add("My work", ("My tasks", "Tasks", "Index", "clipboard", false), ("Shelf Vision AI", "ShelfVision", "Index", "eye-scan", true), ("AI History", "ShelfVision", "History", "history", true));
+        if (User.IsInRole(AppRoles.Delivery))
+            Add("Deliveries", ("My deliveries", "Delivery", "Index", "truck", false));
+        if (User.IsInRole(AppRoles.Client))
+            Add("Shopping", ("Store", "Store", "Index", "store", true), ("Cart", "Store", "Cart", "cart", true), ("My orders", "Store", "Orders", "receipt", true));
+    }
+    else
+    {
+        Add("Welcome", ("Online store", "Store", "Index", "store", false), ("Sign in", "Account", "Login", "login", true), ("Create account", "Account", "RegisterClient", "user-plus", true));
+    }
+
+    // Active item: exact controller+action match first, otherwise the first item of the current controller
+    // (so sub pages such as Create/Edit/Details/Result keep their section highlighted).
+    var allItems = groups.SelectMany(g => g.Items).ToList();
+    bool Same(string x, string y) => string.Equals(x, y, StringComparison.OrdinalIgnoreCase);
+    var activeItem = allItems.FirstOrDefault(i => Same(i.Controller, currentController) && Same(i.Action, currentAction));
+    if (activeItem == default) activeItem = allItems.FirstOrDefault(i => Same(i.Controller, currentController) && (!i.MatchAction || Same(i.Action, "Index")));
+    if (activeItem == default) activeItem = allItems.FirstOrDefault(i => Same(i.Controller, currentController));
+    bool IsActive(string c, string a, bool matchAction) => activeItem != default && Same(activeItem.Controller, c) && Same(activeItem.Action, a);
+
+    // Open alerts for the manager's branch (same filter as AlertsController.Index).
+    var openAlerts = 0;
+    if (isAuth && User.IsInRole(AppRoles.Manager))
+    {
+        var scope = ScopeCtx.ScopeBranchId;
+        openAlerts = Db.Alerts.Count(a => !a.IsResolved && a.BranchId == scope);
+    }
+
+    // User card
+    var userName = User.Identity?.Name ?? "";
+    var roleName = isAuth ? AppRoles.All.FirstOrDefault(r => User.IsInRole(r)) ?? "" : "";
+    string? branchName = null;
+    if (isAuth && ScopeCtx.UserBranchId is int ub) branchName = Db.Branches.Where(b => b.Id == ub).Select(b => b.Name).FirstOrDefault();
+    var initials = string.Concat(userName.Split(new[] { ' ', '.', '@', '_', '-' }, StringSplitOptions.RemoveEmptyEntries).Take(2).Select(s => char.ToUpperInvariant(s[0])));
+    if (initials.Length == 0) initials = "?";
+}
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>@ViewData["Title"] - El3omda Market</title>
+    <meta name="theme-color" content="#190B34" />
+    <link rel="icon" type="image/png" href="~/img/logo-mark.png" />
+    <script>
+        // Apply saved preferences before first paint (no flash): theme + collapsed sidebar.
+        (function (d) {
+            try {
+                var t = localStorage.getItem('theme');
+                if (t !== 'light' && t !== 'dark') t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                d.setAttribute('data-theme', t);
+                if (localStorage.getItem('sidebar-collapsed') === '1') d.classList.add('sidebar-collapsed');
+            } catch (e) { d.setAttribute('data-theme', 'light'); }
+        })(document.documentElement);
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;600;700&family=Source+Sans+3:wght@400;500;600;700&display=swap" />
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/base.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/layout.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/components.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/intro.css" asp-append-version="true" />
+</head>
+<body>
+<partial name="_Icons" />
+@if (ViewData["NoIntro"] as bool? != true)
+{
+    <partial name="_Intro" />
+}
+<a class="skip-link" href="#content">Skip to content</a>
+
+<aside class="sidebar" id="sidebar" aria-label="Sidebar">
+    <div class="sidebar-head">
+        <a class="brand" href="~/" aria-label="El3omda Market home">
+            <img class="brand-mark" src="~/img/logo-mark.png" alt="" width="40" height="40" />
+            <span class="brand-text">El3omda <b>Market</b></span>
+        </a>
+    </div>
+    <nav class="side-nav" aria-label="Main">
+        @foreach (var g in groups)
+        {
+            <div class="nav-group">
+                <p class="nav-label">@g.Title</p>
+                @foreach (var item in g.Items)
+                {
+                    var active = IsActive(item.Controller, item.Action, item.MatchAction);
+                    var badge = item.Controller == "Alerts" && openAlerts > 0 ? openAlerts : 0;
+                    <a class="nav-link @(active ? "is-active" : "")" asp-controller="@item.Controller" asp-action="@item.Action"
+                       aria-current="@(active ? "page" : null)" data-label="@item.Label">
+                        <svg class="icon" aria-hidden="true"><use href="#i-@item.Icon" /></svg>
+                        <span class="nav-text">@item.Label</span>
+                        @if (badge > 0)
+                        {
+                            <span class="nav-badge" aria-label="@badge open">@(badge > 99 ? "99+" : badge.ToString())</span>
+                        }
+                    </a>
+                }
+            </div>
+        }
+    </nav>
+    @if (isAuth)
+    {
+        <div class="side-foot">
+            <div class="user-card">
+                <span class="avatar" aria-hidden="true">@initials</span>
+                <div class="user-meta">
+                    <strong>@userName</strong>
+                    <small>@roleName@(branchName != null ? " · " + branchName : User.IsInRole(AppRoles.Admin) ? " · All branches" : "")</small>
+                </div>
+            </div>
+        </div>
+    }
+</aside>
+<div class="backdrop" data-drawer-close aria-hidden="true"></div>
+
+<div class="main">
+    <header class="topbar">
+        <button type="button" class="icon-btn menu-btn" data-drawer-toggle aria-controls="sidebar" aria-expanded="false" aria-label="Open menu">
+            <svg class="icon" aria-hidden="true"><use href="#i-menu" /></svg>
+        </button>
+        <button type="button" class="icon-btn collapse-btn" data-sidebar-collapse aria-controls="sidebar" aria-label="Collapse sidebar">
+            <svg class="icon" aria-hidden="true"><use href="#i-panel" /></svg>
+        </button>
+        <div class="topbar-title">
+            <span class="eyebrow">@(User.IsInRole(AppRoles.Client) || !isAuth ? "Online store" : "Store operations")</span>
+            <h1>@ViewData["Title"]</h1>
+        </div>
+        <div class="user-area">
+            <button type="button" class="icon-btn theme-btn" data-theme-toggle aria-label="Switch to dark mode" title="Light / dark mode">
+                <svg class="icon i-moon" aria-hidden="true"><use href="#i-moon" /></svg>
+                <svg class="icon i-sun" aria-hidden="true"><use href="#i-sun" /></svg>
+            </button>
+            @if (isAuth)
+            {
+                @* The branch picker only matters on pages that filter by branch: the dashboard and the reports. *@
+                var usesBranchScope = currentController is "Dashboard" or "Reports";
+                @if (User.IsInRole(AppRoles.Admin) && usesBranchScope)
+                {
+                    var allBranches = Db.Branches.OrderBy(b => b.Name).ToList();
+                    <form asp-controller="Branches" asp-action="Scope" method="post" class="scope-form">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />
+                        <label for="branchScope" class="sr-only">Branch scope</label>
+                        <select id="branchScope" name="id" onchange="this.form.submit()" title="Branch scope for dashboard and reports">
+                            <option value="0" selected="@(ScopeCtx.ScopeBranchId == null)">All branches</option>
+                            @foreach (var b in allBranches) { <option value="@b.Id" selected="@(ScopeCtx.ScopeBranchId == b.Id)">@b.Name</option> }
+                        </select>
+                    </form>
+                }
+                @if (User.IsInRole(AppRoles.Manager))
+                {
+                    <a class="icon-btn has-dot" asp-controller="Alerts" asp-action="Index" aria-label="@(openAlerts > 0 ? openAlerts + " open alerts" : "Alerts, none open")">
+                        <svg class="icon" aria-hidden="true"><use href="#i-bell" /></svg>
+                        @if (openAlerts > 0) { <span class="dot-count" aria-hidden="true">@(openAlerts > 99 ? "99+" : openAlerts.ToString())</span> }
+                    </a>
+                }
+                <span class="user-name">@userName</span>
+                <form asp-controller="Account" asp-action="Logout" method="post">
+                    @Html.AntiForgeryToken()
+                    <button class="btn small" type="submit"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-logout" /></svg>Sign out</button>
+                </form>
+            }
+            else
+            {
+                var isLoginPage = string.Equals(currentController, "Account", StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(currentAction, "Login", StringComparison.OrdinalIgnoreCase);
+                @if (!isLoginPage) { <a class="btn small" asp-controller="Account" asp-action="Login">Sign in</a> }
+                <a class="btn small primary" asp-controller="Account" asp-action="RegisterClient">Create account</a>
+            }
+        </div>
+    </header>
+
+    <main class="content" id="content" tabindex="-1">
+        @if (TempData["Success"] != null)
+        {
+            <div class="notice success" role="status">
+                <svg class="icon" aria-hidden="true"><use href="#i-check-circle" /></svg>
+                <div class="notice-body">@TempData["Success"]</div>
+                <button type="button" class="icon-btn notice-close" data-dismiss-notice aria-label="Dismiss"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-x" /></svg></button>
+            </div>
+        }
+        @if (TempData["Error"] != null)
+        {
+            <div class="notice error" role="alert">
+                <svg class="icon" aria-hidden="true"><use href="#i-alert" /></svg>
+                <div class="notice-body">@TempData["Error"]</div>
+                <button type="button" class="icon-btn notice-close" data-dismiss-notice aria-label="Dismiss"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-x" /></svg></button>
+            </div>
+        }
+        @RenderBody()
+    </main>
+    <footer class="app-footer">
+        <span>El3omda Market · Retail Management System</span>
+        <span>SQL Server · StockVision integration</span>
+    </footer>
+</div>
+<script src="~/js/site.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

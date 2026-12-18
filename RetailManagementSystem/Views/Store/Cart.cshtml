@@ -1,0 +1,32 @@
+@model CartVm
+@{ ViewData["Title"] = "Your cart"; }
+<section class="panel">
+    <table>
+        <thead><tr><th>Product</th><th>Price</th><th>Quantity</th><th>Subtotal</th></tr></thead>
+        <tbody>
+        @foreach (var l in Model.Lines)
+        {
+            <tr>
+                <td><b>@l.Product.Name</b>@if (l.Available < l.Quantity) { <small class="danger-text">Only @l.Available left</small> }</td>
+                <td>@l.Product.Price.ToString("N2")</td>
+                <td>
+                    <form asp-action="UpdateCart" method="post" class="actions">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="productId" value="@l.Product.Id" />
+                        <input type="number" name="quantity" value="@l.Quantity" min="0" style="width:70px" />
+                        <button class="btn small">Update</button>
+                    </form>
+                </td>
+                <td>@l.Subtotal.ToString("N2")</td>
+            </tr>
+        }
+        @if (!Model.Lines.Any()) { <tr><td colspan="4" class="empty">Your cart is empty.</td></tr> }
+        </tbody>
+    </table>
+    <p class="muted">Set a quantity of 0 to remove a product.</p>
+    <h3>Total: @Model.Total.ToString("N2") EGP</h3>
+    <div class="form-actions">
+        <a class="btn" asp-action="Index">Continue shopping</a>
+        @if (Model.Lines.Any()) { <a class="btn primary" asp-action="Checkout">Checkout</a> }
+    </div>
+</section>

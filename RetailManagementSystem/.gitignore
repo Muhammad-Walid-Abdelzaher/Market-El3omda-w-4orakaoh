@@ -1,0 +1,22 @@
+# Build output
+bin/
+obj/
+
+# Editors / local tools
+.vs/
+.vscode/
+.claude/
+*.user
+*.suo
+
+# Secrets: never commit these. The server's settings are written by the GitHub Actions workflow from repository secrets.
+appsettings.Development.json
+appsettings.Production.json
+Properties/PublishProfiles/
+
+# Deployment by-products (database backups contain user data)
+deploy/out/
+*.bak
+
+# Scratch files
+wwwroot/tmp-*

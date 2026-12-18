@@ -1,0 +1,48 @@
+@model RetailManagementSystem.ViewModels.CreateUserVm
+@{
+    ViewData["Title"] = "Create account";
+    var roles = (IEnumerable<string>)(ViewBag.Roles ?? new[] { "Cashier", "Employee" });
+}
+<div class="panel form-panel">
+    <h3>@((bool)(ViewBag.IsAdmin ?? false) ? "Create a manager account" : "Create a staff account")</h3>
+    <p class="muted">The account receives its permissions from the selected role. The admin account is never created from this page.</p>
+    <form asp-action="Create" method="post">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="All" class="validation"></div>
+        <label asp-for="FullName"></label>
+        <input asp-for="FullName" />
+        <label asp-for="UserName"></label>
+        <input asp-for="UserName" autocomplete="username" />
+        <label asp-for="Email"></label>
+        <input asp-for="Email" />
+        <label asp-for="Password"></label>
+        <input asp-for="Password" autocomplete="new-password" />
+        <label asp-for="ConfirmPassword"></label>
+        <input asp-for="ConfirmPassword" autocomplete="new-password" />
+        <label asp-for="Role"></label>
+        <select asp-for="Role">
+            @foreach (var role in roles)
+            {
+                <option value="@role">@role</option>
+            }
+        </select>
+        <span asp-validation-for="Role" class="validation"></span>
+        @if ((bool)(ViewBag.IsAdmin ?? false))
+        {
+            <label asp-for="BranchId">Branch</label>
+            <select asp-for="BranchId" asp-items="@(new SelectList((IEnumerable<Branch>)ViewBag.Branches, "Id", "Name"))"><option value="">Select branch</option></select>
+            <span asp-validation-for="BranchId" class="validation"></span>
+        }
+        <div class="notice">
+            <strong>Role permissions</strong><br />
+            Manager (created by the admin): branch dashboard, products, categories, alerts, inventory and receive stock, restocking, branch reports, and staff accounts of the branch.<br />
+            Employee: receives stock and does restocking tasks assigned by the manager, and uses Shelf Vision AI.<br />
+            Cashier: point of sale and returns.<br />
+            Delivery: delivers the online orders assigned to them.
+        </div>
+        <div class="form-actions">
+            <a class="btn" asp-action="Index">Cancel</a>
+            <button class="btn primary">Create account</button>
+        </div>
+    </form>
+</div>

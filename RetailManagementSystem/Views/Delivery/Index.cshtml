@@ -1,0 +1,42 @@
+@model List<Sale>
+@{ ViewData["Title"] = "My deliveries"; var done = (List<Sale>)ViewBag.Done; }
+<section class="panel">
+    <div class="panel-head"><div><span class="eyebrow">TO DELIVER</span><h3>Assigned orders</h3></div></div>
+    <table>
+        <thead><tr><th>Order</th><th>Customer</th><th>Address</th><th>Items</th><th>Collect</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var o in Model)
+        {
+            <tr>
+                <td>#@o.Id</td>
+                <td>@o.CustomerName<small><a href="tel:@o.CustomerPhone">@o.CustomerPhone</a></small></td>
+                <td>@o.DeliveryAddress</td>
+                <td>@foreach (var i in o.Items) { <div>@i.Quantity × @i.Product?.Name</div> }</td>
+                <td>@if (o.PaymentMethod == "CARD") { <span class="tag ok">Paid online</span><small>Visa — collect nothing</small> } else { <b>@o.TotalAmount.ToString("N2") EGP</b><small>Cash on delivery</small> }</td>
+                <td>@o.DeliveryStatus</td>
+                <td class="actions">
+                    @if (o.DeliveryStatus == "PENDING")
+                    {
+                        <form asp-action="Start" method="post" style="display:inline">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@o.Id" /><button class="btn small">Start delivery</button></form>
+                    }
+                    else
+                    {
+                        <form asp-action="Delivered" method="post" style="display:inline">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@o.Id" /><button class="btn primary small">@(o.PaymentMethod == "CARD" ? "Delivered" : "Delivered & cash collected")</button></form>
+                        <form asp-action="Failed" method="post" style="display:inline" onsubmit="return confirm('Mark as not delivered? The stock returns to the branch.');">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@o.Id" /><button class="link-danger">Not delivered</button></form>
+                    }
+                </td>
+            </tr>
+        }
+        @if (!Model.Any()) { <tr><td colspan="7" class="empty">No orders assigned to you.</td></tr> }
+        </tbody>
+    </table>
+</section>
+@if (done.Any())
+{
+<section class="panel">
+    <div class="panel-head"><div><span class="eyebrow">RECENT</span><h3>Finished</h3></div></div>
+    <table><thead><tr><th>Order</th><th>Customer</th><th>Total</th><th>Status</th></tr></thead><tbody>
+    @foreach (var o in done) { <tr><td>#@o.Id</td><td>@o.CustomerName</td><td>@o.TotalAmount.ToString("N2") EGP</td><td>@o.DeliveryStatus</td></tr> }
+    </tbody></table>
+</section>
+}

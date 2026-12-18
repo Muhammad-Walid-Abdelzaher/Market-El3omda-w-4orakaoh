@@ -1,0 +1,37 @@
+﻿@model IEnumerable<RetailManagementSystem.Models.Category>
+@{
+    ViewData["Title"] = "Categories";
+}
+<div class="page-head">
+    <div><p class="muted">Organize products into store categories.</p></div>
+    <a class="btn primary" asp-action="Create">Add category</a>
+</div>
+@if (TempData["Error"] is not null)
+{
+    <div class="notice error">@TempData["Error"]</div>
+}
+<div class="panel">
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Name</th><th>Description</th><th>Products</th><th>Created</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var category in Model)
+            {
+                <tr>
+                    <td><strong>@category.Name</strong></td>
+                    <td>@(string.IsNullOrWhiteSpace(category.Description) ? "-" : category.Description)</td>
+                    <td>@category.Products.Count</td>
+                    <td>@category.CreatedAt.ToString("yyyy-MM-dd")</td>
+                    <td class="actions">
+                        <a class="btn small" asp-action="Edit" asp-route-id="@category.Id">Edit</a>
+                        <form asp-action="Delete" asp-route-id="@category.Id" method="post" onsubmit="return confirm('Delete this category?')">@Html.AntiForgeryToken()
+                            <button class="btn small danger" type="submit">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+

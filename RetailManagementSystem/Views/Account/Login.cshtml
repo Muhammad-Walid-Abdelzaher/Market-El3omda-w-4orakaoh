@@ -1,0 +1,22 @@
+@model RetailManagementSystem.ViewModels.LoginVm
+@{ ViewData["Title"]="Sign in"; }
+<div class="panel auth-panel">
+    <div class="auth-head">
+        <img class="auth-logo" src="~/img/logo.png" alt="El3omda Supermarket logo" width="120" height="120" />
+        <h2>Welcome back</h2>
+        <p class="muted">Sign in to Market <span class="gradient-text">El3omda</span></p>
+    </div>
+    <form asp-action="Login" method="post">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="All" class="validation"></div>
+        <label asp-for="Email"></label>
+        <input asp-for="Email" type="email" autocomplete="email"/>
+        <span asp-validation-for="Email"></span>
+        <label asp-for="Password"></label>
+        <input asp-for="Password" autocomplete="current-password"/>
+        <span asp-validation-for="Password"></span>
+        <button class="btn primary full" type="submit">Sign in</button>
+    </form>
+    @if (!(bool)(ViewBag.HasUsers ?? true)){<a asp-action="Register">Create first admin account</a>}
+    <p class="muted auth-foot">New customer? <a asp-action="RegisterClient">Create a client account</a> to order online.</p>
+</div>

@@ -1,0 +1,55 @@
+@model List<Product>
+@{ViewData["Title"]="Products";}
+<div class="page-actions">
+    <form method="get" class="search">
+        <input name="q" value="@ViewBag.Query" placeholder="Search name, barcode or SKU"/>
+        <button class="btn" type="submit">Search</button>
+    </form>
+    @if (User.IsInRole("Manager"))
+    {
+        <a class="btn primary" asp-action="Create">+ Add product</a>
+    }
+</div>
+<section class="panel">
+    <table>
+        <thead>
+            <tr><th>Image</th><th>Product</th><th>Category</th><th>Barcode</th><th>Price</th><th>Stock (this branch)</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+        @foreach (var p in Model)
+        {
+            <tr>
+                <td>@if(!string.IsNullOrEmpty(p.ImagePath)){<img src="@p.ImagePath" alt="@p.Name" style="width:44px;height:44px;object-fit:cover;border-radius:6px" />}</td>
+                <td><b>@p.Name</b><small>@p.Brand @p.Size</small></td>
+                <td>@p.Category?.Name</td>
+                <td>@p.Barcode</td>
+                <td>@p.Price.ToString("N2")</td>
+                <td>@(p.Inventory?.QuantityInStock ?? 0)</td>
+                <td class="actions">
+                    <a asp-action="Details" asp-route-id="@p.Id">Details</a>
+                    @if (User.IsInRole("Manager"))
+                    {
+                        <a asp-action="Edit" asp-route-id="@p.Id">Edit</a>
+                        <form asp-action="Deactivate" asp-route-id="@p.Id" method="post" style="display:inline" onsubmit="return confirm('Deactivate this product? Historical records will be preserved.');">
+                            @Html.AntiForgeryToken()
+                            <button class="link-danger" type="submit">Deactivate</button>
+                        </form>
+                        <form asp-action="Delete" asp-route-id="@p.Id" method="post" style="display:inline" onsubmit="return confirm('Permanently delete this product? This is allowed only when there are no related records.');">
+                            @Html.AntiForgeryToken()
+                            <button class="link-danger" type="submit">Delete</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <span class="muted">View only</span>
+                    }
+                </td>
+            </tr>
+        }
+        @if (!Model.Any())
+        {
+            <tr><td colspan="6" class="empty">No products found.</td></tr>
+        }
+        </tbody>
+    </table>
+</section>

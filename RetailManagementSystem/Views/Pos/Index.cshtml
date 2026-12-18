@@ -1,0 +1,45 @@
+﻿@model PosVm
+@{ViewData["Title"]="Point of Sale";}
+<form asp-action="Checkout" method="post" id="checkoutForm">
+    @Html.AntiForgeryToken()
+    <div asp-validation-summary="ModelOnly" class="validation"></div>
+    <div class="pos-grid">
+        <section class="panel">
+            <span class="eyebrow">SCAN OR SEARCH</span>
+            <h3>Add products to cart</h3>
+
+            <div class="scan-row">
+                <input id="barcodeInput" placeholder="Scan barcode and press Enter" autofocus />
+                <button type="button" class="btn" id="addBarcode">Add</button>
+                <button type="button" class="btn" id="startCameraScan">Scan with camera</button>
+            </div>
+
+            <div id="cameraBox" class="camera-box" style="display:none;">
+                <div class="camera-head">
+                    <strong>Phone/Device camera scanner</strong>
+                    <button type="button" class="btn small" id="stopCameraScan">Stop camera</button>
+                </div>
+                <video id="cameraPreview" autoplay playsinline muted></video>
+                <p class="muted" id="cameraStatus"></p>
+                <p class="muted" id="cameraHint">Move closer until the barcode fills about half the preview width, but back off if it looks blurry. Keep the code flat and parallel, with its white margins visible; avoid glare.</p>
+            </div>
+
+            <p class="muted">You can use a USB barcode scanner, type the barcode manually, or use your phone/device camera.</p>
+            <div id="scanMessage" class="muted"></div>
+            <div id="cartLines"></div>
+        </section>
+
+        <section class="panel checkout-panel">
+            <span class="eyebrow">PAYMENT SUMMARY</span>
+            <h3>Complete sale</h3>
+            <label>Cashier<input name="Cashier" value="@Model.Cashier" required /></label>
+            <div class="total-line"><span>Total</span><strong id="cartTotal">0.00 EGP</strong></div>
+            <button class="btn primary full" type="submit">Confirm payment & complete sale</button>
+            <small class="muted">The sale and stock deduction are committed in one SQL Server transaction.</small>
+        </section>
+    </div>
+</form>
+@section Scripts {
+    <script src="~/lib/zxing.min.js" asp-append-version="true"></script>
+    <script src="~/js/pos.js" asp-append-version="true"></script>
+}

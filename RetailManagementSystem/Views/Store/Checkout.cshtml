@@ -1,0 +1,61 @@
+@model CheckoutVm
+@{ ViewData["Title"] = "Checkout"; var cart = (CartVm)ViewBag.Cart; var isCard = Model.PaymentMethod == "CARD"; }
+<div class="two-col">
+<form method="post" class="panel form-panel" id="checkoutForm" autocomplete="off">
+    @Html.AntiForgeryToken()
+    <div asp-validation-summary="All" class="validation"></div>
+    <h3>Delivery details</h3>
+    <div class="form-grid">
+        <label>Full name<input asp-for="CustomerName" required /></label>
+        <label>Phone<input asp-for="Phone" required /></label>
+        <label class="wide">Delivery address<input asp-for="Address" required /></label>
+    </div>
+
+    <h3 style="margin-top:22px">Payment</h3>
+    <div class="pay-options">
+        <label class="pay-option"><input type="radio" name="PaymentMethod" value="CASH" checked="@(!isCard)" /> <span><b>Cash on delivery</b><small>Pay the delivery person when the order arrives.</small></span></label>
+        <label class="pay-option"><input type="radio" name="PaymentMethod" value="CARD" checked="@isCard" /> <span><b>Pay now by Visa</b><small>Your card is charged now; nothing to pay on delivery.</small></span></label>
+    </div>
+
+    <div id="cardBox" class="card-box" @(isCard ? "" : "hidden")>
+        <div class="notice warning">Payment simulation — no real money is charged. Do not enter a real card. Test card: <b>4242 4242 4242 4242</b>, any future date, any 3-digit CVV. Declined test card: 4000 0000 0000 0002.</div>
+        <div class="form-grid">
+            <label class="wide">Card number<input asp-for="CardNumber" inputmode="numeric" placeholder="4242 4242 4242 4242" maxlength="23" /></label>
+            <label class="wide">Name on card<input asp-for="CardHolder" placeholder="As written on the card" /></label>
+            <label>Expiry (MM/YY)<input asp-for="CardExpiry" placeholder="MM/YY" maxlength="5" /></label>
+            <label>CVV<input asp-for="CardCvv" inputmode="numeric" placeholder="123" maxlength="3" type="password" /></label>
+        </div>
+    </div>
+
+    <div class="form-actions"><a class="btn" asp-action="Cart">Back to cart</a><button class="btn primary" id="placeOrderBtn">@(isCard ? $"Pay {cart.Total:N2} EGP & place order" : "Place order")</button></div>
+</form>
+<section class="panel">
+    <h3>Order summary</h3>
+    <table><tbody>
+    @foreach (var l in cart.Lines) { <tr><td>@l.Quantity × @l.Product.Name</td><td>@l.Subtotal.ToString("N2")</td></tr> }
+    </tbody></table>
+    <h3>Total: @cart.Total.ToString("N2") EGP</h3>
+</section>
+</div>
+@section Scripts {
+<script>
+(function () {
+    var form = document.getElementById('checkoutForm'), box = document.getElementById('cardBox'), btn = document.getElementById('placeOrderBtn');
+    var total = '@cart.Total.ToString("N2")';
+    var cardFields = box.querySelectorAll('input');
+    function sync() {
+        var card = form.querySelector('input[name=PaymentMethod]:checked').value === 'CARD';
+        box.hidden = !card;
+        cardFields.forEach(function (i) { i.required = card; });
+        btn.textContent = card ? 'Pay ' + total + ' EGP & place order' : 'Place order';
+    }
+    form.querySelectorAll('input[name=PaymentMethod]').forEach(function (r) { r.addEventListener('change', sync); });
+    // format card number as groups of 4 and expiry as MM/YY
+    var num = document.getElementById('CardNumber'), exp = document.getElementById('CardExpiry');
+    num.addEventListener('input', function () { num.value = num.value.replace(/\D/g, '').slice(0, 19).replace(/(.{4})(?=.)/g, '$1 '); });
+    exp.addEventListener('input', function () { var d = exp.value.replace(/\D/g, '').slice(0, 4); exp.value = d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d; });
+    form.addEventListener('submit', function () { btn.disabled = true; btn.textContent = 'Processing…'; });
+    sync();
+})();
+</script>
+}

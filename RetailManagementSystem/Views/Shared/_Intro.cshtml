@@ -1,0 +1,53 @@
+@*
+    Intro splash: "Market El3omda" enters letter by letter, holds, then leaves letter by letter.
+    Shown once per browser session for visitors (first visit) and once again right after signing in.
+    Skippable with a click, Esc or the Skip button; never shown when the user prefers reduced motion.
+*@
+@{
+    const string word1 = "Market";
+    const string word2 = "El3omda";
+    // Per-letter colours for "El3omda": logo cyan -> violet -> magenta.
+    static string Mix(int i, int n)
+    {
+        var stops = new[] { (0x22, 0xD3, 0xEE), (0x8B, 0x5C, 0xF6), (0xD9, 0x46, 0xEF) };
+        var t = n <= 1 ? 0 : (double)i / (n - 1) * (stops.Length - 1);
+        var k = Math.Min((int)t, stops.Length - 2); var f = t - k;
+        int L(int a, int b) => (int)Math.Round(a + (b - a) * f);
+        return $"#{L(stops[k].Item1, stops[k + 1].Item1):X2}{L(stops[k].Item2, stops[k + 1].Item2):X2}{L(stops[k].Item3, stops[k + 1].Item3):X2}";
+    }
+    var isAuth = User.Identity?.IsAuthenticated == true;
+    var index = 0;
+}
+<div class="intro" id="intro" data-intro-key="intro-seen-@(isAuth ? "user-" + (User.Identity?.Name ?? "") : "guest")" hidden aria-hidden="true">
+    <div class="intro-glow" aria-hidden="true"></div>
+    <div class="intro-stage">
+        <img class="intro-logo" src="~/img/logo-mark.png" alt="" width="88" height="88" />
+        <h2 class="intro-word" aria-label="Market El3omda">
+            <span class="intro-part intro-part--light">
+                @foreach (var ch in word1) { <span class="intro-letter" style="--i:@(index++)">@ch</span> }
+            </span>
+            @{ index++; }
+            <span class="intro-part">
+                @for (var j = 0; j < word2.Length; j++) { <span class="intro-letter" style="--i:@(index++);color:@Mix(j, word2.Length)">@word2[j]</span> }
+            </span>
+        </h2>
+        <p class="intro-tag">Supermarket &middot; Retail Management</p>
+    </div>
+    <button type="button" class="intro-skip" data-intro-skip>Skip</button>
+</div>
+<script>
+    // Decide before the page paints, so the page never flashes under the intro.
+    (function () {
+        var el = document.getElementById('intro');
+        if (!el) return;
+        try {
+            var force = /[?&]intro=1\b/.test(location.search);
+            var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            var key = el.getAttribute('data-intro-key');
+            if (!force && (reduce || sessionStorage.getItem(key) === '1')) { el.remove(); return; }
+            sessionStorage.setItem(key, '1');
+            el.hidden = false;
+            document.documentElement.classList.add('intro-on');
+        } catch (e) { el.remove(); }
+    })();
+</script>

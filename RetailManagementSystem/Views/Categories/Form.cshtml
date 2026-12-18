@@ -1,0 +1,24 @@
+﻿@model RetailManagementSystem.Models.Category
+@{
+    var isEdit = Model.Id > 0;
+    ViewData["Title"] = isEdit ? "Edit category" : "Add category";
+}
+<div class="panel form-panel">
+    <form asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@Model.Id" method="post">@Html.AntiForgeryToken()
+        <div asp-validation-summary="ModelOnly" class="validation"></div>
+        <div class="field">
+            <label asp-for="Name">Category name</label>
+            <input asp-for="Name" maxlength="100" required />
+            <span asp-validation-for="Name" class="validation"></span>
+        </div>
+        <div class="field">
+            <label asp-for="Description">Description</label>
+            <textarea asp-for="Description" rows="4"></textarea>
+        </div>
+        <div class="actions">
+            <button class="btn primary" type="submit">Save category</button>
+            <a class="btn" asp-action="Index">Cancel</a>
+        </div>
+    </form>
+</div>
+

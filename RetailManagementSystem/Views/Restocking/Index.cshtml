@@ -1,0 +1,50 @@
+@model List<RestockingTask>
+@{ViewData["Title"]="Restocking tasks";}
+<section class="panel">
+    <h3>Create a restocking task</h3>
+    <form asp-action="Create" method="post" class="form-grid">
+        @Html.AntiForgeryToken()
+        <label>Product<select name="productId" asp-items="@(new SelectList((IEnumerable<Product>)ViewBag.Products,"Id","Name"))"><option value="">Select product</option></select></label>
+        <label>Quantity needed<input name="quantity" type="number" min="1" required /></label>
+        <label>Priority<select name="priority"><option>LOW</option><option selected>MEDIUM</option><option>HIGH</option><option>URGENT</option></select></label>
+        <label>Assign to employee<select name="assignedTo" asp-items="@(new SelectList((IEnumerable<ApplicationUser>)ViewBag.Employees,"UserName","FullName"))"><option value="">Unassigned</option></select></label>
+        <div class="wide form-actions"><button class="btn primary">Create task</button></div>
+    </form>
+</section>
+<section class="panel">
+    <table>
+        <thead><tr><th>Product</th><th>Qty</th><th>Priority</th><th>Status</th><th>Assigned</th><th>Created</th><th>Update</th><th>Delete</th></tr></thead>
+        <tbody>
+        @foreach (var t in Model)
+        {
+            <tr>
+                <td>@t.Product?.Name</td>
+                <td>@t.QuantityNeeded</td>
+                <td>@t.Priority</td>
+                <td>@t.Status</td>
+                <td>@t.AssignedTo</td>
+                <td>@t.CreatedAt.ToString("dd MMM yyyy")</td>
+                <td>
+                    <form asp-action="UpdateStatus" method="post" class="actions">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@t.Id" />
+                        <select name="status"><option>IN_PROGRESS</option><option>COMPLETED</option><option>CANCELLED</option></select>
+                        <button class="btn">Save</button>
+                    </form>
+                </td>
+                <td>
+                    <form asp-action="Delete" method="post" onsubmit="return confirm('Delete this restocking task?');">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@t.Id" />
+                        <button class="link-danger" type="submit">Delete</button>
+                    </form>
+                </td>
+            </tr>
+        }
+        @if (!Model.Any())
+        {
+            <tr><td colspan="8" class="empty">No restocking tasks yet.</td></tr>
+        }
+        </tbody>
+    </table>
+</section>

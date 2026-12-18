@@ -1,0 +1,50 @@
+@model dynamic
+@{
+    ViewData["Title"] = "Shelf Vision AI";
+    var analyses = (IEnumerable<RetailManagementSystem.Models.ShelfObservation>)ViewBag.Analyses;
+    var baseUrl = ViewBag.BaseUrl as string;
+}
+<section class="hero">
+    <div>
+        <span class="eyebrow">COMPUTER VISION</span>
+        <h2>Review shelf conditions with AI assistance.</h2>
+        <p>Images are sent to the separate StockVision service. Its detections are suggestions for staff review and never change SQL Server stock quantities.</p>
+        <p class="muted">Configured StockVision service: @(string.IsNullOrWhiteSpace(baseUrl) ? "(not configured)" : baseUrl)</p>
+    </div>
+    <a class="btn primary" asp-action="Analyze">Analyze shelf image</a>
+</section>
+
+<section class="panel">
+    <div class="panel-head">
+        <div>
+            <span class="eyebrow">RECENT CAPTURES</span>
+            <h3>Latest shelf observations</h3>
+        </div>
+        <a asp-action="History">Full history</a>
+    </div>
+    <table>
+        <thead>
+            <tr><th>Observation</th><th>Shelf</th><th>Status</th><th>Captured</th><th></th></tr>
+        </thead>
+        <tbody>
+        @foreach (var a in analyses)
+        {
+            <tr>
+                <td>#@a.Id</td>
+                <td>@(a.ShelfLocation ?? "-")</td>
+                <td><span class="tag ok">@a.Status</span></td>
+                <td>@a.CapturedAt.ToString("dd MMM yyyy HH:mm")</td>
+                <td><a asp-action="Review" asp-route-id="@a.Id">Review</a></td>
+            </tr>
+        }
+        @if (!analyses.Any())
+        {
+            <tr><td colspan="5" class="empty">No shelf images analyzed yet.</td></tr>
+        }
+        </tbody>
+    </table>
+</section>
+
+<div class="notice warning">
+    Privacy requirement: upload only a cropped shelf image that excludes customers and faces. The current Python service stores the original and annotated image; this MVC integration does not perform face detection or anonymization. Do not upload full camera footage until privacy-safe preprocessing is implemented.
+</div>
