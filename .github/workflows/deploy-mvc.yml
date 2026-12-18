@@ -9,6 +9,9 @@
 #   SERVER_PASSWORD       WebDeploy password (MonsterASP -> Deploy -> Visual Studio access)
 #   DB_CONNECTION_STRING  the full SQL Server connection string for db88836
 #   STOCKVISION_URL       https://defensive-bolster-magenta.ngrok-free.dev/
+# Optional, for sending verification codes by email (Gmail):
+#   SMTP_USERNAME         the Gmail address that sends the emails
+#   SMTP_PASSWORD         a Gmail "App password" for that address (not the normal Gmail password)
 
 name: Deploy MVC to MonsterASP
 
@@ -44,6 +47,8 @@ jobs:
         env:
           DB_CONNECTION_STRING: ${{ secrets.DB_CONNECTION_STRING }}
           STOCKVISION_URL: ${{ secrets.STOCKVISION_URL }}
+          SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
         run: |
           if (-not $env:DB_CONNECTION_STRING) { throw "Secret DB_CONNECTION_STRING is missing." }
           if (-not $env:STOCKVISION_URL) { throw "Secret STOCKVISION_URL is missing." }
@@ -51,6 +56,14 @@ jobs:
             ConnectionStrings = [ordered]@{ RetailDatabase = $env:DB_CONNECTION_STRING }
             StockVision       = [ordered]@{ BaseUrl = $env:STOCKVISION_URL }
             Logging           = [ordered]@{ LogLevel = [ordered]@{ Default = 'Warning'; 'Microsoft.AspNetCore' = 'Warning' } }
+          }
+          if ($env:SMTP_USERNAME -and $env:SMTP_PASSWORD) {
+            $settings.Email = [ordered]@{ Smtp = [ordered]@{
+              Host = 'smtp.gmail.com'; Port = 587; EnableSsl = $true
+              UserName = $env:SMTP_USERNAME; Password = $env:SMTP_PASSWORD; FromAddress = $env:SMTP_USERNAME
+            } }
+          } else {
+            Write-Warning "SMTP_USERNAME / SMTP_PASSWORD secrets are not set: verification codes will not be emailed."
           }
           $settings | ConvertTo-Json -Depth 5 | Set-Content -Path ./publish/appsettings.Production.json -Encoding utf8
 
